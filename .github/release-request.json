@@ -1,6 +1,6 @@
 {
-  "project": "trade-and-marketplace",
-  "version": "1.4.4-max0.3.1.32082",
+  "project": "group-finder",
+  "version": "1.0.2-max0.3.1.32082",
   "notes": "Disabled mods on Dec 3 update to avoid breaking the game on patch day",
   "commit": "0bbba74f733ba2dcaf2c60b48725f0ec4db4e60e",
   "dry_run": false
