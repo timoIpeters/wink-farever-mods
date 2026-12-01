@@ -123,7 +123,7 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(release, 'api', side_effect=self.nexus_responses(historical)):
             self.assertEqual(release.nexus_target(old, completed=True)['nexus_file_id'], 'file-uuid')
 
-    def test_new_requests_use_plain_versions(self):
+    def test_new_requests_allow_plain_prerelease_and_capped_versions(self):
         notes = self.root / 'notes.txt'
         notes.write_text(self.request['notes'])
         request = self.root / 'request.json'
@@ -132,7 +132,7 @@ class ReleaseTests(unittest.TestCase):
                     '--commit', 'a' * 40, '--notes-file', str(notes)]
             with self.subTest(version=version), patch.object(sys, 'argv', args), patch.object(release, 'REQUEST', request):
                 request.unlink(missing_ok=True)
-                if '-max' in version or '-min' in version:
+                if '-min' in version:
                     with self.assertRaises(ValueError):
                         release.main()
                     self.assertFalse(request.exists())
@@ -189,6 +189,42 @@ class ReleaseTests(unittest.TestCase):
                     self.assertIn(f'hlx/mods/{project}/{project}.hl', zipped.namelist())
                     if project in plugins:
                         self.assertIn(f'hlx/plugins/{project}/{plugin}', zipped.namelist())
+
+    def test_capped_packages_gate_mod_and_native_plugins_without_changing_payload(self):
+        plugins = {'dps-meter': 'dps_meter_desktop.hdll',
+                   'trade-and-marketplace': 'trade_marketplace_desktop.hdll',
+                   'group-finder': 'group_finder_desktop.hdll'}
+        for project in self.config:
+            with self.subTest(project=project):
+                package = self.package(project)
+                mod = package / 'hlx/mods' / project
+                if project == 'group-finder':
+                    (mod / 'implementation').mkdir()
+                    (mod / 'implementation/group-finder.hl').write_bytes(b'implementation')
+                if project in plugins:
+                    native = package / 'hlx/plugins' / project
+                    native.mkdir(parents=True)
+                    (native / plugins[project]).write_bytes(b'native plugin')
+                before = {str(p.relative_to(package)): p.read_bytes()
+                          for p in package.rglob('*') if p.is_file()}
+                version = '1.7.1-max0.3.1.32082'
+                plan = release.validate_request({**self.request, 'project': project,
+                                                 'version': version}, self.config)
+                self.assertFalse(plan['prerelease'])
+                self.assertEqual(release.stable_version(version), (1, 7, 1))
+                archive = release.make_archive(package, plan)
+                with zipfile.ZipFile(archive) as zipped:
+                    for name, content in before.items():
+                        self.assertEqual(zipped.read(name), content)
+                    expected = {f'hlx/mods/{project}/mod.info'}
+                    if project in plugins:
+                        expected.add(f'hlx/plugins/{project}/mod.info')
+                    self.assertEqual(set(zipped.namelist()) - before.keys(), expected)
+                    for name in expected:
+                        self.assertEqual(zipped.read(name), b'maxGameVersion=0.3.1.32082\n')
+                first = archive.read_bytes()
+                self.assertEqual(first, release.make_archive(package, plan).read_bytes())
+                shutil.rmtree(package)
 
     def test_zip_has_installable_root_and_stable_bytes(self):
         package = self.package()

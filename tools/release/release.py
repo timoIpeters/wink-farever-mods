@@ -19,9 +19,8 @@ REQUEST = ROOT / '.github/release-request.json'
 WORK = ROOT / 'build/release'
 REPO = 'xWink/farever-mods'
 SEMVER = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?\Z', re.ASCII)
-# Read already-published capped versions for ordering and idempotent retries.
-# New release requests use ordinary mod versions and never add a game limit.
-LEGACY_MAX = re.compile(r'max(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,3}\Z', re.ASCII)
+# A maximum game-version suffix is stable release metadata, not a prerelease.
+GAME_MAX = re.compile(r'max(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,3}\Z', re.ASCII)
 
 
 def require(condition, message):
@@ -58,16 +57,16 @@ def version_info(version):
     match = SEMVER.fullmatch(version) if isinstance(version, str) else None
     require(match, 'Use a version like 1.2.3 or 1.2.3-rc.1, without a v prefix')
     suffix = match[4]
-    legacy_max = bool(suffix and LEGACY_MAX.fullmatch(suffix))
+    has_max = bool(suffix and GAME_MAX.fullmatch(suffix))
     if suffix and re.match(r'^(min|max)(?:[0-9]|$)', suffix):
-        require(legacy_max, 'Game-version suffixes are no longer supported for new releases')
-        require(all(int(part) < 2147483647 for part in suffix[3:].split('.')), 'Invalid historical game version')
+        require(has_max, 'Use a maximum game-version suffix such as -max0.3.1.32082')
+        require(all(int(part) < 2147483647 for part in suffix[3:].split('.')), 'Invalid maximum game version')
     elif suffix:
         require(all(not (x.isdigit() and len(x) > 1 and x[0] == '0') for x in suffix.split('.')), 'Invalid prerelease identifier')
         # Vortex only recognizes a range immediately after the first dash.
         require(not re.search(r'-(?:min|max)[0-9]', suffix), 'Do not combine prerelease and Farever range suffixes')
     return {'parts': tuple(map(int, match.group(1, 2, 3))),
-            'prerelease': bool(suffix) and not legacy_max, 'legacy_max': legacy_max}
+            'prerelease': bool(suffix) and not has_max, 'max_game_version': suffix[3:] if has_max else None}
 
 
 def validate_request(request, config):
@@ -244,6 +243,15 @@ def validate_package(package, project):
 
 def make_archive(package, plan):
     files = validate_package(package, plan['project'])
+    # Vortex reads the version suffix; HLX reads this same bound from mod.info.
+    # Native plugins load separately, so give them the identical compatibility cap.
+    maximum = version_info(plan['version'])['max_game_version']
+    if maximum:
+        for kind in ('mods', 'plugins'):
+            folder = package / 'hlx' / kind / plan['project']
+            if folder.is_dir():
+                (folder / 'mod.info').write_text(f'maxGameVersion={maximum}\n', encoding='utf-8')
+        files = validate_package(package, plan['project'])
     destination = WORK / plan['archive']
     with zipfile.ZipFile(destination, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file in files:
@@ -341,7 +349,6 @@ def main():
         value = {'project': args.project, 'version': args.version, 'commit': args.commit,
                  'notes': Path(args.notes_file).read_text(encoding='utf-8'), 'dry_run': args.dry_run}
         validate_request(value, read_json(CONFIG))
-        require(not version_info(args.version)['legacy_max'], 'New releases use plain mod versions without a game-version suffix')
         save_json(REQUEST, value)
         print('Wrote .github/release-request.json. Pushing this file to main starts the workflow.')
     elif args.command == 'check':

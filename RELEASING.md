@@ -57,11 +57,14 @@ GitHub publishing uses the built-in workflow token and needs no additional key.
 Prerelease versions such as `1.9.0-rc.1` publish a **GitHub prerelease only**.
 They do not change the Nexus stable file or advertised page version.
 
-New stable releases use plain mod versions such as `1.15.4`. Mods and native
-plugins no longer package game-version limits. Previously published versions
-with a `-max` suffix are still recognized as stable for version comparisons and
-retries; their tags, archives, and completed release requests remain historical
-records. Removing a cap from source does not modify an already installed copy.
+Stable releases may use plain mod versions such as `1.15.4`, or an explicit
+maximum game version such as `1.15.5-max0.3.1.32082`. The latter is still a stable
+release and is published to Nexus. Vortex reads the suffix; the release packager
+also writes `maxGameVersion=0.3.1.32082` to `mod.info` in both the mod directory
+and its native plugin directory, when present, so HLX enforces the same limit.
+Four components specify an exact maximum game build, inclusive. The mod source
+and behavior are unchanged. Users must install the new revision to receive the
+cap; old installed copies are not retroactively changed.
 
 The pipeline performs Nexus publishing directly after GitHub publishing.
 It does not rely on a release event caused by `GITHUB_TOKEN`, because that event
