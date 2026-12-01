@@ -1,7 +1,7 @@
 {
-  "project": "more-settings",
-  "version": "1.23.1-max0.3.1.32082",
+  "project": "fix-target-lock",
+  "version": "1.4.7-max0.3.1.32082",
   "notes": "Disabled mods on Dec 3 update to avoid breaking the game on patch day",
-  "commit": "0bbba74f733ba2dcaf2c60b48725f0ec4db4e60e",
+  "commit": "9688033bead4a4ac2970058094b0ce26e71357b2",
   "dry_run": false
 }
