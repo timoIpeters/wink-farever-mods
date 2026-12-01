@@ -1,6 +1,6 @@
 {
-  "project": "better-mod-settings",
-  "version": "1.7.3-max0.3.1.32082",
+  "project": "item-utilities",
+  "version": "1.15.5-max0.3.1.32082",
   "notes": "Disabled mods on Dec 3 update to avoid breaking the game on patch day",
   "commit": "9688033bead4a4ac2970058094b0ce26e71357b2",
   "dry_run": false
