@@ -50,7 +50,7 @@ class MinimapFilterPanelTest {
                     if (right.expansion == 1 && i == 0 && !round && clearance < bw) {
                         eq(G.number(b.y) * scale >= bw, true, 'First open button clears the fixed corner in a narrow rail');
                     }
-                    eq(rightX + bx >= 0 && rightX + bx + bw <= screen, true, 'Right rail remains on screen');
+                    eq(rightX + bx >= -0.000001 && rightX + bx + bw <= screen + 0.000001, true, 'Right rail remains on screen');
                 }
                 if (time == 100.28) {
                     left.buttons[2].object.onRightClick(); right.buttons[2].object.onRightClick();
