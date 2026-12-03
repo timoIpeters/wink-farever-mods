@@ -1,6 +1,6 @@
 {
-  "project": "minimap",
-  "version": "2.4.2",
+  "project": "mod-update-alerts",
+  "version": "1.0.4",
   "commit": "13f7753ada0f8f77899143fd9404e85f1ad77e0d",
   "notes": "Obral Ascent compatibility update",
   "dry_run": false
