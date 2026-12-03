@@ -1,6 +1,6 @@
 import fixtargetlock.QuickCast;
 import fixtargetlock.TargetLockCamera;
-import fixtargetlock.LockedTargeting;
+import fixtargetlock.NativeLock;
 import fixtargetlock.LockLifecycle;
 import fixtargetlock.GameAccess as G;
 
@@ -155,34 +155,60 @@ class CombatTest {
         camera.begin(); camera.end();
         eq(G.data.Camera.TargetLock, true, "Missing optional steering field leaves native behavior intact");
 
-        var targeting = new LockedTargeting();
-        var locked = {name: "locked"};
-        var aimed = {name: "crosshair"};
-        player.autoTarget = aimed;
-        targeting.begin(player, locked);
-        eq(player.autoTarget, locked, "Instant skills without a fresh target query use the lock");
-        eq(targeting.target(player), locked, "Native skill target query stays on the lock");
-        eq(targeting.target(other), null, "Another controller keeps native targeting");
-        targeting.begin(other, null);
-        eq(targeting.target(player), null, "Nested skill aiming cannot borrow the outer lock");
-        targeting.end();
-        eq(targeting.target(player), locked, "Nested call restores the outer aim scope");
-        targeting.begin(player, locked);
-        targeting.end();
-        eq(player.autoTarget, locked, "Nested same-controller scope keeps the outer target");
-        targeting.end();
-        eq(player.autoTarget, aimed, "Native crosshair target restored after skill callback");
-        eq(targeting.target(player), null, "Ordinary target picking is never pinned");
-        targeting.begin(player, null);
-        player.autoTarget = other;
-        targeting.end();
-        eq(player.autoTarget, other, "Unlocked skill keeps native auto-target changes");
-        targeting.begin(player, locked);
-        targeting.reset();
-        eq(player.autoTarget, other, "Interrupted skill scope restores the prior target next frame");
-        eq(targeting.target(player), null, "Interrupted scope cannot affect later skills");
+        lockInput();
         lockTransitions();
         Sys.println('Combat tests passed ($checks checks)');
+    }
+
+    // Exercise the same branch order as December PlayerController.updateInputs.
+    // The game's lockTarget itself has no body, so only the mod's hook commits a lock.
+    static function input(c:Dynamic, tap:Bool, hold:Bool, swap:Bool):Void {
+        NativeLock.releaseDefeated(c);
+        if (hold) {
+            if (NativeLock.current(c) != null) G.call("client.PlayerController", "leaveLock", c);
+        } else if (tap) {
+            NativeLock.prepareTap(c, swap);
+            var current = NativeLock.current(c);
+            if (current != null && (c.autoTarget == null || c.autoTarget == current))
+                G.call("client.PlayerController", "leaveLock", c);
+            else NativeLock.select(c, c.autoTarget);
+        }
+    }
+
+    static function lockInput():Void {
+        var a:Dynamic = {alive:true, lockable:true}, b:Dynamic = {alive:true, lockable:true};
+        // Opaque stand-ins for game-owned I64 UIDs, intentionally not convertible to Int.
+        a.__uid = {id:"9007199254740993"}; b.__uid = {id:"9007199254740995"};
+        G.targets = [a,b];
+        var c:Dynamic = {unit:{lockedTarget:null}, inLock:false, autoTarget:b, aimed:a};
+        input(c,true,false,false);
+        eq(c.unit.lockedTarget,a,"One tap acquires the current aim, not last frame's target");
+        eq(c.inLock,true,"Native lock and controller agree");
+        c.aimed=b;
+        var skill:Dynamic = {unlockedTarget:b};
+        eq(NativeLock.skillTarget(c, skill, a), a, "Instant skill respects the current lock");
+        a.lockable=false;
+        eq(NativeLock.skillTarget(c, skill, a), b, "Untargetable boss uses the ordinary skill picker");
+        eq(NativeLock.skillTarget(c, {unlockedTarget:null}, a), null, "Fallback may return no target");
+        eq(c.unit.lockedTarget, a, "Temporary immunity does not discard the player's lock");
+        a.lockable=true;
+        input(c,true,false,false);
+        eq(c.inLock,false,"Second tap unlocks even when aiming at another enemy with swapping off");
+        input(c,true,false,true);
+        c.aimed=a; input(c,true,false,true);
+        eq(c.unit.lockedTarget,a,"Quick swap moves the lock to the current aim");
+        input(c,true,false,true);
+        eq(c.inLock,false,"Quick swap on the same enemy toggles off");
+        input(c,true,false,true);
+        input(c,true,true,true);
+        eq(c.inLock,false,"A long press unlocks without also executing the tap branch");
+        b.lockable=false;c.aimed=b;input(c,true,false,true);
+        eq(c.inLock,false,"An un-lockable enemy cannot be selected");
+        c.aimed=a;G.rejectLock=true;input(c,true,false,true);G.rejectLock=false;
+        eq(c.inLock,false,"Declined native setter cannot create a phantom lock");
+        input(c,true,false,true); a.alive=false; input(c,false,false,true);
+        eq(c.inLock,false,"Dead target is released before reacquisition");
+        G.unlocks=0;
     }
 
     // Reproduce native updateInputs: an orphaned inLock immediately reacquires

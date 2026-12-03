@@ -115,3 +115,29 @@ verify that hero/map changes prevent it, while deliberate same-area locks
 survive. They also cover controller replacement, a missing hero, disabled
 handling, interrupted cleanup and session reset. These are simulated transitions;
 the actual dungeon-exit path still needs in-game confirmation.
+
+## December 3: native lock input
+
+Compared client 0.3.1.32082 (HL bytecode 6) with 0.4.0.34420 (bytecode 7).
+The new `PlayerController.updateInputs` checks long press before short press.
+The short press can consume a buffered input, so checking it a second time
+after native input processing is no longer reliable. The native acquisition
+branch still calls `lockAutoTarget`, but its call to `lockTarget` now returns
+without setting the target. Native release still works.
+
+Observe the native short press inside the local controller's input update to
+prepare the current aim or a toggle-off. Complete acquisition at the end of
+`lockAutoTarget` using the target's original I64 UID and the hero's existing
+setter. Read back the resolved lock before setting `inLock`. Leave holding
+to release and controller recentering to the game.
+
+Instant skills now use the native `PlayerController.getSkillTarget` override.
+If its preferred lock is temporarily ineligible, call the ordinary
+`UnitController.getSkillTarget` for that cast. Manual ground aim follows
+its separate native branch. The ground-aim job still polls
+`isPressedWithoutMode`, the confirmation path used by Quick Cast.
+
+The combat suite exercises tap, swap, hold, death, a rejected setter,
+temporarily ineligible targets, area changes, camera settings and Quick Cast.
+For the in-game check, aim at two enemies with Quick Swap on and off, hold to
+unlock, and release a ground-targeted ability with Quick Cast enabled.
