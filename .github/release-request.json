@@ -1,6 +1,6 @@
 {
-  "project": "better-mod-settings",
-  "version": "1.7.5",
+  "project": "item-utilities",
+  "version": "1.15.6",
   "commit": "13f7753ada0f8f77899143fd9404e85f1ad77e0d",
   "notes": "Obral Ascent compatibility update",
   "dry_run": false
