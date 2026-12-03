@@ -1,6 +1,6 @@
 {
-  "project": "better-mod-settings",
-  "version": "1.7.4",
+  "project": "mod-update-alerts",
+  "version": "1.0.3",
   "commit": "23cab8f2eb0d36b43e4bd015dfa9e41a1d874170",
   "notes": "December 3 compatibility update",
   "dry_run": false
