@@ -140,15 +140,18 @@ class StallOptimizationTest {
         var now = 0.0;
         var warm = new PipelineWarmup(() -> now);
         var configs:Map<String, Dynamic> = ["s" => G.nativeArray([11, 22, 33])];
-        var cache:Dynamic = {mutex:new Mutex(), configs:configs};
-        var shader:Dynamic = {shader:{id:1, signature:"s"}, pipelineMutex:new Mutex()};
+        var cache:Dynamic = {mutex:new Mutex(), configs:configs, dynamicStates:7};
+        var shader:Dynamic = {shader:{id:1, signature:"s"}, inputCount:2, pipelineMutex:new Mutex()};
+        var build:Dynamic = {receiver:shader};
         var shaders:Map<Int, Dynamic> = [1 => shader];
         var driver:Dynamic = {psoConfigCache:cache, compiledShaders:shaders, compileMutex:new Mutex()};
         var app:Dynamic = {engine:{driver:driver}, hero:{isInCombat:false}, loading:false};
-        eq(warm.defer(cache, shader), false, "no interception before main thread is known");
+        eq(warm.defer(cache, shader.shader, 2, build), false, "no interception before main thread is known");
         warm.update(app, true, 0.016);
-        eq(warm.defer(cache, shader), true, "foreground bulk replay is deferred");
-        eq(warm.defer(cache, shader), true, "duplicate request coalesces");
+        eq(warm.defer(cache, shader.shader, 2, build), true, "foreground bulk replay is deferred");
+        eq(warm.defer(cache, shader.shader, 2, build), true, "duplicate request coalesces");
+        eq(warm.defer(cache, shader.shader, 2, {}), false, "unrecognized callback remains native");
+        eq(warm.defer(cache, shader.shader, 1, build), false, "wrong input layout remains native");
         now = 3;
         app.hero.isInCombat = true;
         warm.update(app, true, 0.016);
@@ -173,7 +176,7 @@ class StallOptimizationTest {
         var backgroundDone = new Lock();
         var backgroundDeferred = true;
         Thread.create(() -> {
-            backgroundDeferred = warm.defer(cache, shader);
+            backgroundDeferred = warm.defer(cache, shader.shader, 2, build);
             backgroundDone.release();
         });
         eq(backgroundDone.wait(5), true, "background call returns");
@@ -182,7 +185,7 @@ class StallOptimizationTest {
         // Contended native locks must postpone work instead of blocking rendering.
         var locks:Array<Mutex> = [cast cache.mutex, cast shader.pipelineMutex, cast driver.compileMutex];
         for (mutex in locks) {
-            warm.defer(cache, shader);
+            warm.defer(cache, shader.shader, 2, build);
             var held = new Lock(), release = new Lock(), done = new Lock();
             Thread.create(() -> {
                 mutex.acquire(); held.release(); release.wait(5); mutex.release(); done.release();
@@ -195,23 +198,23 @@ class StallOptimizationTest {
             eq(G.replayed.length, before, "contended lock does not build a pipeline");
             warm.clear(); warm.update(app, true, 0.016); now += 3;
         }
-        warm.defer(cache, shader);
+        warm.defer(cache, shader.shader, 2, build);
         shaders.remove(1);
         var before = G.replayed.length;
         warm.update(app, true, 0.016);
         eq(G.replayed.length, before, "stale compiled shader rejected");
         shaders.set(1, shader);
-        warm.defer(cache, shader);
+        warm.defer(cache, shader.shader, 2, build);
         warm.invalidate(driver);
         warm.update(app, true, 0.016); now += 3; warm.update(app, true, 0.016);
         eq(G.replayed.length, before, "device reset drops retained graphics objects");
-        warm.defer(cache, shader);
+        warm.defer(cache, shader.shader, 2, build);
         warm.update(app, false, 0.016);
-        eq(warm.defer(cache, shader), false, "disabled uses native path");
+        eq(warm.defer(cache, shader.shader, 2, build), false, "disabled uses native path");
         warm.update(app, true, 0.016); now += 3; warm.update(app, true, 0.016);
         eq(G.replayed.length, before, "disabled clears optional work");
         app.loading = true; warm.update(app, true, 0.016);
-        eq(warm.defer(cache, shader), false, "loading screen retains native bulk warm-up");
+        eq(warm.defer(cache, shader.shader, 2, build), false, "loading screen retains native bulk warm-up");
     }
 
     static function main():Void {

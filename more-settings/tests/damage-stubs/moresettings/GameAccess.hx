@@ -53,6 +53,7 @@ class GameAccess {
             (cast parent.children:Array<Dynamic>).push(icon);
             return dom;
         }
+        if (type == "HSkill" && name == "isMagic") return args[0] == "Fire";
         if (type == "HSkill" && name == "getSkillRef") return skillRefs[args[0]];
         if (type == "ui.BaseUI" && name == "getTile") { tileLoads++; return field(args[0], "tile"); }
         if (type == "hxd.Pixels" && name == "alloc") return {width: args[0], height: args[1], colors: new Array<Int>(), disposed: false};
@@ -77,17 +78,11 @@ class GameAccess {
         if (type == "haxe.ds.StringMap" && name == "get") return (cast o:Map<String, Dynamic>)[args[0]];
         if (type == "h2d.Tile" && name == "clone") return Reflect.copy(o);
         if (type == "h2d.Tile" && name == "scaleToSize") { o.width = args[0]; o.height = args[1]; return null; }
-        if (type == "st.skill.DamageResult") switch name {
-            case "get_amount": return o.amount;
-            case "getDynamicScalingFactor": return o.scale;
-            case "get_critical": return o.critical;
-        }
         if (type == "hl.types.ArrayObj" && name == "getDyn") return o[args[0]];
         if (type == "h2d.Object" && name == "get_numChildren") return o.children.length;
         if (type == "h2d.Object" && name == "getChildAt") return o.children[args[0]];
         if (type == "domkit.Properties" && name == "hasClass") return (cast o.classes:Array<String>).indexOf(args[0]) >= 0;
         if (type == "h2d.Text" && name == "updateSize") return null;
-        if (type == "st.skill.DamageResult" && name == "get_isMagic") return o.magic;
         if (type == "h3d.pass.ColorMatrixShader" && StringTools.startsWith(name, "set_")) {
             set(o, name.substr(4) + "__", args[0]); return args[0];
         }

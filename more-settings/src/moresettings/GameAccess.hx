@@ -54,6 +54,9 @@ class GameAccess {
         if (args != null) for (a in args) all.push(a);
         return HlxRuntime.callResolved(member(type, name), all);
     }
+    public static function closureReceiver(callback:Dynamic):Dynamic
+        return callback != null && Reflect.isFunction(callback) ? hl.Api.getClosureValue(callback) : null;
+
     public static function staticCall(type:String, name:String, args:Array<Dynamic>):Dynamic {
         return HlxRuntime.callResolved(member(type, name, true), args);
     }

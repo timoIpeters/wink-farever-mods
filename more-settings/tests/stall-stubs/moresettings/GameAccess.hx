@@ -20,6 +20,7 @@ class GameAccess {
         readiness = (_, value) -> value;
     }
     public static function nativeArray(items:Array<Dynamic>):Dynamic return {items:items, length:items.length};
+    public static function closureReceiver(callback:Dynamic):Dynamic return field(callback, "receiver");
     public static function field(object:Dynamic, name:String):Dynamic return object == null ? null : Reflect.field(object, name);
     public static function set(object:Dynamic, name:String, value:Dynamic):Void Reflect.setField(object, name, value);
     public static function integer(value:Dynamic, fallback = 0):Int return value == null ? fallback : Std.int(value);
@@ -38,7 +39,7 @@ class GameAccess {
         default: throw type + "." + name;
     };
     public static function create(type:String, args:Array<Dynamic>):Dynamic return switch type {
-        case "h3d.impl.PSOConfigCache": {mutex:new Mutex(), configs:null};
+        case "h3d.impl.PipelineConfigCache": {mutex:new Mutex(), configs:null};
         case "haxe.ds.StringMap": new Map<String, Dynamic>();
         default: throw type;
     };
@@ -68,8 +69,10 @@ class GameAccess {
                     case "slice": nativeArray(values.slice(args[0], args[1]));
                     default: throw name;
                 };
-            case "h3d.impl.PSOConfigCache":
-                var shader = args[0];
+            case "h3d.impl.PipelineConfigCache":
+                var shader = closureReceiver(args[2]);
+                if (args.length != 3 || args[0] != shader.shader || args[1] != shader.inputCount || object.dynamicStates != 7)
+                    throw "Native cache must receive the original runtime shader, input count, dynamic states and bound callback";
                 var configs:Map<String, Dynamic> = cast field(object, "configs");
                 var variants = array(configs.get(field(field(shader, "shader"), "signature")));
                 if (variants.length != 1) throw "Bulk replay on a gameplay frame";

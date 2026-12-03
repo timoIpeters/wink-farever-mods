@@ -18,14 +18,13 @@ class DamageNumberAppearance {
             G.set(counter,"alpha",config.damageNumberOpacity/100.0);
     }
     /** HUD feed rows are independent of the native floating damage components. */
-    public static function healingFeed(feed:Dynamic,damage:Dynamic,config:MoreSettingsConfig):Void {
-        if(config.damageNumberLimit=="None"||damage==null
+    public static function healingFeed(row:Dynamic,config:MoreSettingsConfig):Void {
+        if(config.damageNumberLimit=="None"
             || (config.damageNumberScale==100&&config.damageNumberOpacity==100))return;
-        var row=HealingFeed.lastAddedRow(feed,damage);
         if(row!=null)applyRow(row,config);
     }
-    public static function damageFeed(feed:Dynamic,damage:Dynamic,config:MoreSettingsConfig):Void {
-        if(config.damageNumberLimit=="None"||damage==null
+    public static function damageFeed(feed:Dynamic,config:MoreSettingsConfig):Void {
+        if(config.damageNumberLimit=="None"
             || (config.damageNumberScale==100&&config.damageNumberOpacity==100))return;
         var lines=G.field(feed,"activeLines");
         var count=G.integer(G.field(lines,"length"));

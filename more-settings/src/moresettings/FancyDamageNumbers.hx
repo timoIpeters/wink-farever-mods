@@ -21,25 +21,24 @@ class FancyDamageNumbers {
         var nativeColor:Dynamic = G.field(G.field(display, "affinity"), "damageColor");
         if (nativeColor == null) nativeColor = G.field(counter, "textColor");
         var baseColor:Int = nativeColor == null ? 0xFFFFFF : cast nativeColor;
-        style(counter, G.field(display, "dmg"), G.field(display, "isCrit") == true, healing, baseColor);
+        style(counter, G.field(G.field(display, "affinity"), "id"), G.field(display, "isCrit") == true, healing, baseColor);
     }
 
     /** Received/self healing uses EffectsFeed, not HealDisplay. */
-    public static function applyHealingFeed(feed:Dynamic, damage:Dynamic, config:MoreSettingsConfig):Void {
+    public static function applyHealingFeed(element:Dynamic, damage:Dynamic, config:MoreSettingsConfig):Void {
         // HLX runs postfixes even when the hiding prefix skipped the native row.
         // Do not restyle the previous heal when no new row was added.
         if (config.damageNumberLimit == "None" || !config.fancyDamageNumbers || damage == null) return;
-        var element = HealingFeed.lastAddedRow(feed, damage);
         if (element == null) return;
         var children = G.integer(G.call("h2d.Object", "get_numChildren", element));
         for (i in 0...children) {
             var counter = G.call("h2d.Object", "getChildAt", element, [i]);
             if (!G.isA(counter, "ui.comp.FmtText")) continue;
-            style(counter, damage, G.call("st.skill.DamageResult", "get_critical", damage) == true, true, 0xFFFFFF);
+            style(counter, null, G.field(damage, "critical") == true, true, 0xFFFFFF);
         }
     }
 
-    static function style(counter:Dynamic, damage:Dynamic, critical:Bool, healing:Bool, baseColor:Int):Void {
+    static function style(counter:Dynamic, affinity:String, critical:Bool, healing:Bool, baseColor:Int):Void {
         var dom = G.field(counter, "dom");
         if (dom == null) return;
 
@@ -48,7 +47,7 @@ class FancyDamageNumbers {
         G.call("domkit.Properties", "initStyle", dom, ["color", 0xFFFFFF]);
         G.call("h2d.Text", "set_textColor", counter, [0xFFFFFF]);
 
-        var raw = !healing && G.field(damage, "affinity") == "Raw";
+        var raw = !healing && affinity == "Raw";
         var filter:Dynamic = G.field(counter, "filter");
         if (raw || healing) {
             // Raw and healing start from an unshadowed white fill so their
@@ -60,17 +59,17 @@ class FancyDamageNumbers {
 
         // Use the actual hit's affinity, including for skills with mixed damage.
         var magic = false;
-        if (!raw && !healing && damage != null)
-            magic = G.call("st.skill.DamageResult", "get_isMagic", damage) == true;
+        if (!raw && !healing && affinity != null)
+            magic = G.staticCall("HSkill", "isMagic", [affinity]) == true;
 
         var top = healing ? (critical ? 0xFFD966 : 0xB8FF92)
             : raw ? (critical ? 0xF5E149 : 0xFFFFFF)
             : critical ? (magic ? 0xEF8DE8 : 0xFFCB6D)
-            : magic ? 0xBCC2FF : damage != null ? 0xFFCB6D : baseColor;
+            : magic ? 0xBCC2FF : affinity != null ? 0xFFCB6D : baseColor;
         var bottom = healing ? 0x238C45
             : raw ? (critical ? 0xEBEBEB : 0xB8B8B8)
             : critical ? (magic ? 0x5963C4 : 0xFF0000)
-            : magic ? 0x5963C4 : damage != null ? 0xF04424 : shade(baseColor);
+            : magic ? 0x5963C4 : affinity != null ? 0xF04424 : shade(baseColor);
         if (critical) {
             var middle = healing ? 0xB8FF92 : raw ? 0xFFFFFF
                 : magic ? 0xC08DEF : 0xF04424;

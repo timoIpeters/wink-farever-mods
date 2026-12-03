@@ -7,6 +7,8 @@ import sys.thread.Thread;
 private typedef PipelineReplay = {
     var cache:Dynamic;
     var shader:Dynamic;
+    var inputs:Int;
+    var build:Dynamic;
     var variants:Dynamic;
     var cursor:Int;
 }
@@ -61,13 +63,18 @@ class PipelineWarmup {
     }
 
     /** Background shader-loader calls continue untouched. No reflection off-thread. */
-    public function defer(cache:Dynamic, shader:Dynamic):Bool {
+    public function defer(cache:Dynamic, runtime:Dynamic, inputs:Int, build:Dynamic):Bool {
         if (!onMainThread() || !active || replaying || cache != G.field(driver, "psoConfigCache")) return false;
+        // The DX12 compiler passes an instance closure bound to its CompiledShader.
+        // A different backend or callback shape must keep its native replay.
+        var shader = G.closureReceiver(build);
+        if (shader == null || runtime == null || G.field(shader, "shader") != runtime
+            || G.field(shader, "inputCount") != inputs || G.field(shader, "pipelineMutex") == null) return false;
         for (entry in pending) if (entry.shader == shader) return true;
         // Optional work can be dropped under pressure: flushPipeline still creates
         // every pipeline required by a real draw, using the game's normal cache.
         if (pending.length < MAX_PENDING)
-            pending.push({cache: cache, shader: shader, variants: null, cursor: 0});
+            pending.push({cache: cache, shader: shader, inputs: inputs, build: build, variants: null, cursor: 0});
         return true;
     }
 
@@ -109,15 +116,16 @@ class PipelineWarmup {
         replaying = true;
         try {
             if (proxy == null) {
-                proxy = G.create("h3d.impl.PSOConfigCache", ["", ""]);
+                proxy = G.create("h3d.impl.PipelineConfigCache", ["", ""]);
                 G.set(proxy, "configs", G.create("haxe.ds.StringMap", []));
             }
+            G.set(proxy, "dynamicStates", G.field(entry.cache, "dynamicStates"));
             var configs = G.field(proxy, "configs");
             var one = G.call("hl.types.ArrayObj", "slice", entry.variants, [entry.cursor, entry.cursor + 1]);
             G.call("haxe.ds.StringMap", "set", configs, [signature, one]);
             // Use the native signature decoder, input-count validation, dedup,
             // invalid-config handling and pipeline creation without copying them.
-            G.call("h3d.impl.PSOConfigCache", "resolveConfig", proxy, [entry.shader]);
+            G.call("h3d.impl.PipelineConfigCache", "resolveConfig", proxy, [runtime, entry.inputs, entry.build]);
             G.call("haxe.ds.StringMap", "remove", configs, [signature]);
             entry.cursor++;
         } catch (error:Dynamic) {

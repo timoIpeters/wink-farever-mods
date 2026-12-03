@@ -36,6 +36,12 @@ class GameAccessNumberTest {
         eq(G.integer("42.9"), 42, "integer accepts numeric strings");
         eq(G.integer(null, 8), 8, "integer fallback");
 
+        // December PipelineConfigCache supplies a method bound to the compiled shader.
+        var nativeOwner = new BuildCallbackFixture();
+        eq(G.closureReceiver(nativeOwner.build), nativeOwner, "native closure keeps its bound receiver");
+        eq(G.closureReceiver(BuildCallbackFixture.unbound), null, "static callback leaves replay native");
+        eq(G.closureReceiver(null), null, "missing callback leaves replay native");
+
         var values:Array<Dynamic> = [12, 3.5, -9, 0.125];
         var sum = 0.;
         for (i in 0...1000) sum += G.number(values[i & 3]);
@@ -49,4 +55,10 @@ class GameAccessNumberTest {
         eq(countAfter - countBefore, 0., "numeric read allocation count");
         Sys.println('GameAccess numeric conversion: $checks checks passed.');
     }
+}
+
+private class BuildCallbackFixture {
+    public function new() {}
+    public function build(_:Dynamic):Void {}
+    public static function unbound(_:Dynamic):Void {}
 }

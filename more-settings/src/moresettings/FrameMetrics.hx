@@ -67,7 +67,7 @@ class FrameMetrics {
         "frame-setup", "buffer-reset", "frame-recycle", "frame-queries", "frame-tail",
         "cleanup-hook", "cleanup-memory", "cleanup-join", "cleanup-publish", "recycle-native",
         "engine-begin", "engine-end", "scene-3d", "scene-2d", "render-passes", "pipeline-create",
-        "pbr-begin", "pbr-end", "lighting", "dlss-render", "reserved-memory"];
+        "pbr-begin", "pbr-end", "lighting", "upscale-render", "reserved-memory"];
 
     var clock:Void->Float;
     var epoch:Float;

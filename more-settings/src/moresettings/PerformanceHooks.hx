@@ -46,17 +46,17 @@ class PerformanceHooks {
         pipelineFailed = true;
     }
 
-    @:hlx.prefix(h3d.impl.PSOConfigCache.resolveConfig)
-    static function beforePipelineReplay(instance:Dynamic, shader:Dynamic):HlxPrefixResult<Void> {
+    @:hlx.prefix(h3d.impl.PipelineConfigCache.resolveConfig)
+    static function beforePipelineReplay(instance:Dynamic, runtime:Dynamic, inputs:Int, build:Dynamic):HlxPrefixResult<Void> {
         StallMetrics.begin(FrameMetrics.PIPELINE_REPLAY);
         if (enabled && !pipelineFailed) try {
-            if (pipelines.defer(instance, shader)) return Skip;
+            if (pipelines.defer(instance, runtime, inputs, build)) return Skip;
         } catch (e:Dynamic) pipelineError(e);
         return Continue;
     }
 
-    @:hlx.postfix(h3d.impl.PSOConfigCache.resolveConfig)
-    static function afterPipelineReplay(instance:Dynamic, shader:Dynamic, result:Void):Void
+    @:hlx.postfix(h3d.impl.PipelineConfigCache.resolveConfig)
+    static function afterPipelineReplay(instance:Dynamic, runtime:Dynamic, inputs:Int, build:Dynamic, result:Void):Void
         StallMetrics.end(FrameMetrics.PIPELINE_REPLAY);
 
     @:hlx.prefix(h3d.impl.DX12Driver.reset)

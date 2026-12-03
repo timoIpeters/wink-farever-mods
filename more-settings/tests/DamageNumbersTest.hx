@@ -14,7 +14,7 @@ class DamageNumbersTest {
     static function display(critical:Bool, magic:Bool = false, raw:Bool = false):Dynamic return {
         isCrit: critical,
         dmg: {magic: magic, affinity: raw ? "Raw" : magic ? "Fire" : "Physical"},
-        affinity: {damageColor: magic && !raw ? 0xFFFF00 : 0xFFFFFF},
+        affinity: {id:raw ? "Raw" : magic ? "Fire" : "Physical", damageColor: magic && !raw ? 0xFFFF00 : 0xFFFFFF},
         counter: {dom: {styles: {}}, textColor: 0xABCDEF, filter: null, text: "123,456"}
     };
     static function filters(filter:Dynamic):Array<Dynamic> {
@@ -54,14 +54,12 @@ class DamageNumbersTest {
             var text:Dynamic={nativeType:"ui.comp.FmtText",text:"+500"};
             var row:Dynamic={dom:{classes:["heal"]},children:[text]};
             var feed:Dynamic={activeLines:[{elt:row}]};
-            DamageNumberAppearance.healingFeed(feed,
-                {amount:250.,scale:2.0},config);
+            DamageNumberAppearance.healingFeed(row,config);
             near(text.scaleX,0.65,"Incoming healing scales independently of fancy");
             near(text.alpha,0.4,"Incoming healing opacity survives native feed fade");
             var msg:Dynamic={nativeType:"ui.comp.FmtText",text:"100"};
             var dmgRow:Dynamic={dom:{classes:["damage"]},children:[msg]};
-            DamageNumberAppearance.damageFeed({activeLines:[{elt:dmgRow}]},
-                {amount:100.},config);
+            DamageNumberAppearance.damageFeed({activeLines:[{elt:dmgRow}]}, config);
             near(msg.scaleX,0.65,"Incoming damage feed uses requested number scale");
             near(msg.alpha,0.4,"Incoming damage feed uses requested opacity");
             config.damageNumberScale=100;
@@ -183,10 +181,10 @@ class DamageNumbersTest {
             var heal:Dynamic = {amount:250.0,scale:2.0,critical:critical};
             config.fancyDamageNumbers = false;
             var original = counter.filter;
-            FancyDamageNumbers.applyHealingFeed(feed, heal, config);
+            FancyDamageNumbers.applyHealingFeed(row, heal, config);
             eq(counter.filter, original, "Disabled feature preserves incoming healing");
             config.fancyDamageNumbers = true;
-            FancyDamageNumbers.applyHealingFeed(feed, heal, config);
+            FancyDamageNumbers.applyHealingFeed(row, heal, config);
             eq(counter.text, "+500", "Incoming healing preserves the native plus sign and scaled amount");
             eq(counter.textColor, 0xFFFFFF, "Incoming heal glyphs use the gradient's white source");
             eq(counter.dropShadow, null, "Incoming heal native tint/shadow is removed");
@@ -199,23 +197,13 @@ class DamageNumbersTest {
             eq(stack.length, critical ? 3 : 2, "Incoming healing uses native critical flag");
             eq(stack[stack.length-1].size, 1.0, "Incoming heal gets the same 1 px outline");
             checkPalette({counter:counter}, critical ? [0xFFD966, 0xB8FF92, 0x238C45] : [0xB8FF92, 0x238C45]);
-            // Native displayHeal doesn't add a row when the scaled amount is <1.
-            // The old heal remains at the end and must not get restyled.
+            // Native early returns (including missing source/target) append no row.
+            moresettings.HealingFeed.begin(feed);
+            eq(moresettings.HealingFeed.finish(feed), null, "no new native heal: leave previous row alone");
+            moresettings.HealingFeed.begin(feed);
             feed.activeLines = [oldLine];
-            FancyDamageNumbers.applyHealingFeed(feed, {amount:2.0,scale:0.25,critical:true}, config);
-            eq(previous.filter, null, "Suppressed sub-one heal cannot recolour an older row");
-            // Backlog trimming may leave only the just-added row.
-            previous.text = "+1";
-            FancyDamageNumbers.applyHealingFeed(feed, {amount:0.5,scale:2.0,critical:false}, config);
-            eq(previous.filter != null, true, "Scaled one-point heal is styled even with one surviving row");
+            eq(moresettings.HealingFeed.finish(feed), oldLine.elt, "new row detected even when backlog shrinks");
         }
-        var notification = display(false).counter;
-        notification.nativeType = "ui.comp.FmtText";
-        var feed:Dynamic = {activeLines:[{elt:{dom:{classes:["combat"]},children:[notification]}}]};
-        FancyDamageNumbers.applyHealingFeed(feed, {amount:500.0,scale:1.0,critical:false}, config);
-        eq(notification.filter, null, "Non-healing notifications are never styled");
-        FancyDamageNumbers.applyHealingFeed({activeLines:[]}, {amount:500.0,scale:1.0,critical:false}, config);
-        FancyDamageNumbers.applyHealingFeed(feed, null, config);
         FancyDamageNumbers.dispose();
     }
 

@@ -114,12 +114,18 @@ class MoreSettingsMod {
         return config.damageNumberLimit == "None" ? SkipWith(null) : Continue;
 
     @:hlx.prefix(ui.hud.EffectsFeed.displayDamage)
-    static function beforeIncomingDamageNumber(instance:Dynamic, damage:Dynamic):HlxPrefixResult<Void>
+    static function beforeIncomingDamageNumber(instance:Dynamic, amount:Float):HlxPrefixResult<Void>
         return config.damageNumberLimit == "None" ? Skip : Continue;
 
     @:hlx.prefix(ui.hud.EffectsFeed.displayHeal)
-    static function beforeIncomingHealingNumber(instance:Dynamic, damage:Dynamic):HlxPrefixResult<Void>
-        return config.damageNumberLimit == "None" ? Skip : Continue;
+    static function beforeIncomingHealingNumber(instance:Dynamic, damage:Dynamic):HlxPrefixResult<Void> {
+        if (config.damageNumberLimit == "None") return Skip;
+        if (config.showSkillIconNextToDamageNumber || config.fancyDamageNumbers
+            || config.damageNumberScale != 100 || config.damageNumberOpacity != 100) {
+            try HealingFeed.begin(instance) catch (error:Dynamic) damageNumberError(error);
+        }
+        return Continue;
+    }
 
     @:hlx.postfix(ui.BaseElement.onRemove)
     static function afterElementRemoved(instance:Dynamic, result:Void):Void {
@@ -168,16 +174,19 @@ class MoreSettingsMod {
     }
 
     @:hlx.postfix(ui.hud.EffectsFeed.displayDamage)
-    static function afterReceivedDamage(instance:Dynamic,damage:Dynamic,result:Void):Void {
-        try DamageNumberAppearance.damageFeed(instance,damage,config)
+    static function afterReceivedDamage(instance:Dynamic,amount:Float,result:Void):Void {
+        try DamageNumberAppearance.damageFeed(instance,config)
         catch(error:Dynamic)damageNumberError(error);
     }
 
     @:hlx.postfix(ui.hud.EffectsFeed.displayHeal)
     static function afterReceivedHeal(instance:Dynamic, damage:Dynamic, result:Void):Void {
-        try DamageSkillIcons.applyHealingFeed(instance, damage, config) catch (error:Dynamic) damageNumberError(error);
-        try FancyDamageNumbers.applyHealingFeed(instance, damage, config) catch (error:Dynamic) damageNumberError(error);
-        try DamageNumberAppearance.healingFeed(instance, damage, config) catch (error:Dynamic) damageNumberError(error);
+        var row:Dynamic;
+        try row = HealingFeed.finish(instance) catch (error:Dynamic) { damageNumberError(error); return; }
+        if (row == null) return;
+        try DamageSkillIcons.applyHealingFeed(row, damage, config) catch (error:Dynamic) damageNumberError(error);
+        try FancyDamageNumbers.applyHealingFeed(row, damage, config) catch (error:Dynamic) damageNumberError(error);
+        try DamageNumberAppearance.healingFeed(row, config) catch (error:Dynamic) damageNumberError(error);
     }
 
     @:hlx.postfix(h2d.filter.Filter.bind)
@@ -283,9 +292,9 @@ class MoreSettingsMod {
     // Cosmetic FX suppression never touches skill damage, area-hit callbacks,
     // server simulation, or any object owned by the combat model.
     @:hlx.prefix(world.World.playBellFx)
-    static function reduceBombletTravel(world:Dynamic,inf:Dynamic,owner:Dynamic,
+    static function reduceBombletTravel(world:Dynamic,step:Dynamic,owner:Dynamic,
         from:Dynamic,to:Dynamic,duration:Float):HlxPrefixResult<Void>
-        return BombletEffects.suppressTravel(inf,owner)?Skip:Continue;
+        return BombletEffects.suppressTravel(step,owner)?Skip:Continue;
 
     @:hlx.prefix(ent.GameObject.playSkillFx)
     static function reduceBeeAura(entity:Dynamic,fx:Dynamic,skill:Dynamic,
@@ -329,6 +338,7 @@ class MoreSettingsMod {
         InputComfort.reset();
         DungeonLeaveButton.clear();
         try FancyDamageNumbers.dispose() catch (error:Dynamic) damageNumberError(error);
+        HealingFeed.clear();
         DamageSkillIcons.clear();
         ObviousSkillProcs.clear();
         BuffStackOutlines.clear();

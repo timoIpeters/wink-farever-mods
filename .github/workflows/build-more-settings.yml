@@ -69,7 +69,7 @@ jobs:
           cc -std=c11 -fPIC -shared -I ../.combat-hashlink/src tests/native/pipeline_pointer_test.c -L ../.combat-hashlink -lhl -o build/pipeline-return-test/pipeline_pointer_test.hdll
           haxe -cp ../.pipeline-hlx/hlx-runtime/src test-pipeline-return.hxml
           ../.combat-hashlink/hl build/pipeline-return-test/test.hl
-      - name: Test numeric reads without string allocations on HashLink
+      - name: Test native numeric reads and bound callback identity on HashLink
         working-directory: more-settings
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/.combat-hashlink
@@ -84,6 +84,8 @@ jobs:
           mkdir -p build
           haxe -cp src -cp ../shared/src -cp tests/damage-stubs -cp tests -main DamageNumbersTest -hl build/damage-numbers-test.hl
           ../.combat-hashlink/hl build/damage-numbers-test.hl
+          haxe -cp src -cp ../shared/src -cp tests/damage-stubs -cp tests -main DamageSkillIconsTest -hl build/damage-skill-icons-test.hl
+          ../.combat-hashlink/hl build/damage-skill-icons-test.hl
       - name: Test visual presets and legacy config migration on HashLink
         working-directory: more-settings
         env:

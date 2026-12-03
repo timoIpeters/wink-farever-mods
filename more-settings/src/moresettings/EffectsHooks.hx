@@ -102,12 +102,12 @@ class EffectsHooks {
     }
 
     @:hlx.prefix(ent.Unit.playBlock)
-    static function blockBefore(instance:Dynamic, source:Dynamic, damageResult:Dynamic):HlxPrefixResult<Dynamic> {
+    static function blockBefore(instance:Dynamic, source:Dynamic, blocker:String):HlxPrefixResult<Dynamic> {
         // Blocking belongs to the defender, never the attacker being blocked.
         AllyEffects.pushEntity(instance); return Continue;
     }
     @:hlx.postfix(ent.Unit.playBlock)
-    static function blockAfter(instance:Dynamic, source:Dynamic, damageResult:Dynamic, result:Dynamic):Dynamic {
+    static function blockAfter(instance:Dynamic, source:Dynamic, blocker:String, result:Dynamic):Dynamic {
         AllyEffects.bindEntity(instance, result); AllyEffects.pop(); return result;
     }
 

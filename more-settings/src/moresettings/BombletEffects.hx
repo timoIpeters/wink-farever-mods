@@ -57,9 +57,10 @@ class BombletEffects {
         if (G.text(G.field(G.field(skill,"inf"),"id")) != "Infusion_Kobold_DPS") return false;
         return suppress(G.field(hitData,"area"));
     }
-    public static function suppressTravel(inf:Dynamic,owner:Dynamic):Bool {
-        if (!enabled || failed || inf == null || owner == null) return false;
+    public static function suppressTravel(skillStep:Dynamic,owner:Dynamic):Bool {
+        if (!enabled || failed || skillStep == null || owner == null) return false;
         try {
+            var inf=G.field(skillStep,"inf");
             var step=G.text(G.field(inf,"id"));
             if (step!="Bomblet"&&step!="GoldenBomblet") return false;
             var fx=G.text(G.field(G.field(G.field(inf,"visuals"),"bellFx"),"set"));

@@ -246,7 +246,7 @@ class PerformanceVisualsTest {
             var area:Dynamic={baseSkill:{inf:{id:"Infusion_Kobold_DPS"}},stepKind:"Bomblet",isServer:false};
             eq(BombletEffects.suppress(area),true,"None hides Bomblet with performance="+performance);
             var travel:Dynamic={id:"Bomblet",visuals:{bellFx:{set:"Projectile_CheeseBomb"}}};
-            eq(BombletEffects.suppressTravel(travel,{isServer:false}),true,
+            eq(BombletEffects.suppressTravel({inf:travel},{isServer:false}),true,
                 "None hides Bomblet travel with performance="+performance);
             area.isServer=true;
             eq(BombletEffects.suppress(area),false,"None never suppresses server Bomblet damage");
@@ -256,7 +256,7 @@ class PerformanceVisualsTest {
             eq(bee.obj.visible,true,"Max restores previously hidden bee");
             eq(BeeEffects.enabled,false,"Max disables bee limit");
             eq(BombletEffects.suppress(area),false,"Max allows Bomblet visuals");
-            eq(BombletEffects.suppressTravel(travel,{isServer:false}),false,"Max allows Bomblet travel");
+            eq(BombletEffects.suppressTravel({inf:travel},{isServer:false}),false,"Max allows Bomblet travel");
             for (i in 0...250) {
                 eq(PerformanceDamageNumbers.suppress(),false,"Max preserves native damage display "+i);
                 PerformanceDamageNumbers.created({parent:{}});

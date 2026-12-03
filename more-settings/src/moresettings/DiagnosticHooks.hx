@@ -129,11 +129,11 @@ class DiagnosticHooks {
         StallMetrics.end(M.LIGHTING);
     }
 
-    @:hlx.prefix(client.Renderer.dlss)
+    @:hlx.prefix(client.Renderer.upscale)
     static function beforeDlss(instance:Dynamic):HlxPrefixResult<Void> {
         StallMetrics.begin(M.DLSS_RENDER); return Continue;
     }
-    @:hlx.postfix(client.Renderer.dlss)
+    @:hlx.postfix(client.Renderer.upscale)
     static function afterDlss(instance:Dynamic, result:Void):Void {
         StallMetrics.end(M.DLSS_RENDER);
     }
@@ -161,9 +161,9 @@ class DiagnosticHooks {
     @:hlx.postfix(h3d.impl.DX12Driver.flushFrame)
     static function afterFlush(instance:Dynamic, reset:hl.Ref<Bool>, result:Void):Void StallMetrics.end(M.FLUSH_FRAME);
 
-    @:hlx.prefix(h3d.impl.PSOConfigCache.save)
+    @:hlx.prefix(h3d.impl.PipelineConfigCache.save)
     static function beforeCacheSave(instance:Dynamic):HlxPrefixResult<Void> { StallMetrics.begin(M.PIPELINE_SAVE); return Continue; }
-    @:hlx.postfix(h3d.impl.PSOConfigCache.save)
+    @:hlx.postfix(h3d.impl.PipelineConfigCache.save)
     static function afterCacheSave(instance:Dynamic, result:Void):Void StallMetrics.end(M.PIPELINE_SAVE);
 
     @:hlx.prefix(h3d.impl.DX12Driver.beginFrame)
@@ -201,17 +201,17 @@ class DiagnosticHooks {
         StallMetrics.driverStep(M.FRAME_QUERIES, M.FRAME_TAIL);
     }
 
-    @:hlx.prefix(h3d.impl.DX12Driver.refreshDLSSGState)
+    @:hlx.prefix(h3d.impl.DX12DlssBackend.refreshDLSSGState)
     static function beforeDLSSState(instance:Dynamic):HlxPrefixResult<Bool> { StallMetrics.begin(M.DLSS_STATE); return Continue; }
-    @:hlx.postfix(h3d.impl.DX12Driver.refreshDLSSGState)
+    @:hlx.postfix(h3d.impl.DX12DlssBackend.refreshDLSSGState)
     static function afterDLSSState(instance:Dynamic, result:Bool):Bool { StallMetrics.end(M.DLSS_STATE); return result; }
 
-    @:hlx.prefix(h3d.impl.DX12Driver.setDLSSGMode)
-    static function beforeDLSSMode(instance:Dynamic, mode:Dynamic, frames:hl.Ref<Int>, force:hl.Ref<Bool>):HlxPrefixResult<Bool> {
+    @:hlx.prefix(h3d.impl.DX12DlssBackend.setDlssgMode)
+    static function beforeDLSSMode(instance:Dynamic, mode:Dynamic, frames:Int, force:Bool):HlxPrefixResult<Bool> {
         StallMetrics.begin(M.DLSS_MODE); return Continue;
     }
-    @:hlx.postfix(h3d.impl.DX12Driver.setDLSSGMode)
-    static function afterDLSSMode(instance:Dynamic, mode:Dynamic, frames:hl.Ref<Int>, force:hl.Ref<Bool>, result:Bool):Bool {
+    @:hlx.postfix(h3d.impl.DX12DlssBackend.setDlssgMode)
+    static function afterDLSSMode(instance:Dynamic, mode:Dynamic, frames:Int, force:Bool, result:Bool):Bool {
         StallMetrics.end(M.DLSS_MODE); return result;
     }
 
