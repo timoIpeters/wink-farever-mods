@@ -14,7 +14,7 @@ class SocialTest {
         if (actual != expected) throw why + ': expected $expected, got $actual';
     }
     static function main():Void {
-        parse(); notifications(); notes(); chat(); menu(); boxCommand();
+        parse(); notifications(); notes(); chat(); menu();
         Sys.println('Social: $checks checks passed.');
     }
     static function parse():Void {
@@ -28,8 +28,6 @@ class SocialTest {
             eq(SocialCommands.parse("invite", args).error != "", true, "invalid invite has usage error");
         }
         eq(SocialCommands.parse("leave", "extra").error != "", true, "leave validates arguments");
-        eq(SocialCommands.parse("BOX", "  ").error, "", "box accepts no arguments and ignores case");
-        eq(SocialCommands.parse("box", "extra").error, "Usage: /box", "box rejects arguments");
         eq(SocialCommands.parse("invite", "Magé").player, "Magé", "accented name unchanged");
         eq(SocialCommands.connectionMessage("PlayerConnected"), true, "connected hidden");
         eq(SocialCommands.connectionMessage("PlayerDisconnected"), true, "disconnected hidden");
@@ -39,17 +37,6 @@ class SocialTest {
         eq(SettingsData.defaults().sendingMessageClosesChat, true, "sending closes chat by default");
         eq(SettingsData.defaults().enableFriendNotes, true, "friend notes enabled by default");
         eq(SettingsData.defaults().hideFriendConnectionNotifications, false, "connection notifications remain visible by default");
-    }
-    static function boxCommand():Void {
-        var config = SettingsData.defaults(); SocialHooks.configure(config);
-        var box:Dynamic = {errors:[]};
-        G.me = {}; G.calls = [];
-        eq(Type.enumEq(@:privateAccess SocialHooks.command(box, "box", []), SkipWith(null)), true, "retired command stays local");
-        eq(box.errors.length, 1, "explains that the shortcut is unavailable");
-        eq(G.calls.filter(c -> c.name.toLowerCase().indexOf("teleport") >= 0).length, 0, "no movement request");
-        config.enableMissingSlashCommands = false; SocialHooks.configure(config);
-        eq(@:privateAccess SocialHooks.command(box, "box", []), Continue, "disabled commands pass through");
-        G.me = null; SocialChat.clear();
     }
     static function notifications():Void {
         var config = SettingsData.defaults();

@@ -11,11 +11,11 @@ typedef SocialCommand = {
 class SocialCommands {
     public static function parse(command:String, args:String):Null<SocialCommand> {
         command = command.toLowerCase();
-        if (command != "invite" && command != "leave" && command != "w" && command != "box") return null;
+        if (command != "invite" && command != "leave" && command != "w") return null;
         args = StringTools.trim(args);
         var result:SocialCommand = {command: command, player: "", message: "", error: ""};
-        if (command == "leave" || command == "box") {
-            if (args != "") result.error = "Usage: /" + command;
+        if (command == "leave") {
+            if (args != "") result.error = "Usage: /leave";
             return result;
         }
         var end = 0;

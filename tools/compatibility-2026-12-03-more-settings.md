@@ -23,7 +23,7 @@ representations. No version or release metadata was changed.
   composition and remote character weapon/gear/body-part ordering used by the
   other optimizations are still present.
 
-## Combat and chat
+## Combat
 
 - Damage and healing displays now receive `DamageInfo`. Its skill is an ID,
   not a skill object. Resolve game skill art from that ID or its definition's
@@ -36,9 +36,6 @@ representations. No version or release metadata was changed.
 - For bomblet travel, read the effect definition from the new skill step's
   `inf`. Block effects now receive a blocker string. Live hit effects still
   receive skill objects; keep those separate from combat number notifications.
-- The same-map coordinate request used by `/box` was removed. The command
-  reports that it is unavailable without sending a movement request. The
-  other chat commands and social interaction bindings are unchanged.
 
 ## Validation
 

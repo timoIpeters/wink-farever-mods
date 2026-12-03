@@ -73,10 +73,6 @@ class SocialChat {
         if (command.error != "") { error(box, command.error); return null; }
         var me = G.call("ui.BaseElement", "get_myPlayer", box);
         if (me == null) { error(box, "Chat is not ready yet."); return null; }
-        if (command.command == "box") {
-            error(box, "/box is unavailable: this version of Farever removed the Guild Merchant teleport used by the mod.");
-            return null;
-        }
         var group = G.field(me, "group");
         if (command.command == "leave") {
             if (group == null || G.call("st.Group", "get_isSolo", group) == true) {
