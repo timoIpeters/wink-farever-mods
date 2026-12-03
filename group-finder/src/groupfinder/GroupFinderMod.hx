@@ -48,7 +48,9 @@ class GroupFinderMod {
     static function beginTravel(instance:Dynamic,connectionInfo:Dynamic):HlxPrefixResult<Void> {
         if(controller!=null)controller.beginTravel();return Continue;
     }
-    @:hlx.postfix(GameApp.finishedLoading)
+    // finishedLoading can return early during the December client's minimum
+    // loading-screen delay. Resume only after loading actually completes.
+    @:hlx.postfix(GameApp.onLoadingEnd)
     static function finishTravel(instance:Dynamic,result:Void):Void {
         if(controller!=null)controller.finishTravel();
     }
