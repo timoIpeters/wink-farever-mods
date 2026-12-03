@@ -1,7 +1,7 @@
 {
-  "project": "fix-target-lock",
-  "version": "1.4.8",
+  "project": "dps-meter",
+  "version": "1.12.2",
   "commit": "13f7753ada0f8f77899143fd9404e85f1ad77e0d",
-  "notes": "Obral Ascent compatibility update",
+  "notes": "Obral Ascent compatibility update\nNo longer receives damage information from allies. Fix coming soon.",
   "dry_run": false
 }
