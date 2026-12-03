@@ -8,7 +8,7 @@ private typedef IconNumber = {time:Float, source:String, target:String, heal:Boo
 
 /** Attaches skill art after native damage/healing number initialization. */
 class DamageSkillIcons {
-    static inline var ICON_SIZE:Float = 16;
+    static inline var ICON_SIZE:Float = 19.2;
     static var tiles:Map<String, Dynamic> = [];
 
     static inline var MATCH_WINDOW = 0.12;
@@ -98,7 +98,8 @@ class DamageSkillIcons {
             var child = G.call("h2d.Object", "getChildAt", parent, [i]);
             if (G.field(child, "name") == ICON_NAME) { bitmap = child; break; }
         }
-        if (bitmap == null || G.field(bitmap, "tile") != tile) attach(bitmap, parent, dom, tile);
+        if (bitmap == null) DamageIconScale.bind(attach(null, parent, dom, tile), counter, display);
+        else if (G.field(bitmap, "tile") != tile) attach(bitmap, parent, dom, tile);
     }
 
     static inline var ICON_NAME = "moreSettingsSkillIcon";
@@ -114,7 +115,10 @@ class DamageSkillIcons {
         }
         if (counter == null) return;
         if (tile == G.field(bitmap, "tile")) return;
+        var fresh = bitmap == null;
         bitmap = attach(bitmap, G.field(counter, "parent"), G.field(row, "dom"), tile);
+        // Received-heal rows have one native font for both normal and critical heals.
+        if (fresh) DamageIconScale.bind(bitmap, counter, null);
         G.call("domkit.Properties", "initStyle", G.field(bitmap, "dom"), ["margin-right", 4]);
     }
 
@@ -175,6 +179,7 @@ class DamageSkillIcons {
     public static function clear():Void {
         // Textures belong to the game; dropping wrappers must not dispose them.
         tiles = []; baseAttack = [];
+        DamageIconScale.clear();
         numbers.resize(0); hits.resize(0);
     }
 }

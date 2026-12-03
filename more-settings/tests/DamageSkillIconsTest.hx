@@ -1,4 +1,5 @@
 import moresettings.DamageSkillIcons;
+import moresettings.DamageNumberAppearance;
 import moresettings.HealingFeed;
 import moresettings.SettingsData;
 import moresettings.GameAccess as G;
@@ -15,6 +16,59 @@ class DamageSkillIconsTest {
         var counter:Dynamic = {parent:parent, text:"1,234", nativeType:"ui.comp.FmtText", filter:{gradient:true}};
         parent.children.push(counter);
         return {parent:{}, dmg:{skill:id}, counter:counter, dom:{contentRoot:{obj:parent}}};
+    }
+
+    static function near(value:Float, expected:Float, why:String):Void {
+        checks++; if (Math.abs(value - expected) > 0.00001) throw why + ': expected $expected, got $value';
+    }
+
+    static function sizes(config:moresettings.SettingsData.MoreSettingsConfig):Void {
+        DamageSkillIcons.clear();
+        // Read these from the test stylesheet, rather than baking a crit multiplier into the mod.
+        G.data.current = {style:{normal:24}};
+        var calls = G.fontProbes;
+        var originalReflows = 0;
+        function number(crit:Bool, points:Int):Dynamic {
+            var d:Dynamic = display("Hit"), flow:Dynamic = d.counter.parent;
+            d.isCrit = crit; d.dmg.attack = false;
+            d.dom.component = "damage-display"; d.dom.classes = crit ? ["skill","crit"] : ["skill"];
+            flow.dom = {component:"flow", classes:["centered"]}; flow.parent = d;
+            flow.onBeforeReflow = () -> { originalReflows++; };
+            d.counter.dom = {component:"text", id:17}; d.counter.font = {size:points};
+            d.scaleY = 2.; // the outer animation is inherited by both siblings
+            DamageNumberAppearance.apply(d,config); DamageSkillIcons.apply(d,config);
+            return d;
+        }
+        function width(d:Dynamic):Float {
+            var icon = d.counter.parent.children[0];
+            return G.number(icon.tile.width) * G.number(icon.scaleY, 1);
+        }
+        config.damageNumberScale = 150;
+        var firstCrit = number(true,36);
+        near(width(firstCrit), 19.2 * 1.5 * 36 / 24, "first hit can be critical without a calibration hit");
+        eq((cast firstCrit.dom.classes:Array<String>).indexOf("crit") >= 0, true, "measuring the normal font preserves the live crit class");
+        eq(G.fontProbes, calls+1, "one neutral font lookup");
+        firstCrit.counter.font = {size:48}; firstCrit.counter.parent.onBeforeReflow();
+        near(width(firstCrit), 19.2 * 1.5 * 2, "late native font change resizes only that icon");
+        eq(originalReflows, 1, "preserves native layout callback");
+        for (pct in [50,100,150]) {
+            config.damageNumberScale = pct;
+            var d = number(false,24); d.counter.parent.onBeforeReflow();
+            near(width(d), 19.2 * pct/100, "ordinary number at " + pct + "%");
+            var crit = number(true,36); crit.counter.parent.onBeforeReflow();
+            near(width(crit), width(d) * 36/24, "same font-size ratio for icon and number at " + pct + "%");
+            eq(d.counter.parent.children[0].tile, crit.counter.parent.children[0].tile, "shared art stays independent of scale");
+        }
+        eq(G.fontProbes, calls+1, "subsequent crits reuse the reference");
+        near(width(firstCrit), 57.6, "new smaller hits do not resize earlier icons");
+
+        var row:Dynamic = {children:[], parent:{}};
+        row.dom = {obj:row, contentRoot:{obj:row}, classes:["heal"]};
+        row.children.push({nativeType:"ui.comp.FmtText",parent:row});
+        DamageNumberAppearance.healingFeed(row, config);
+        DamageSkillIcons.applyHealingFeed(row, {skill:"Hit",critical:true}, config);
+        near(G.number(row.children[0].tile.width) * G.number(row.children[0].scaleY), 28.8, "received heal icon follows its own text scale");
+        config.damageNumberScale = 100; G.data.current = null;
     }
 
     static function network(config:moresettings.SettingsData.MoreSettingsConfig, tile:Dynamic):Void {
@@ -85,7 +139,7 @@ class DamageSkillIconsTest {
         eq(Reflect.hasField(hit, "iconBmp"), false, "never writes the removed native field");
         var icon = children[0], tile = icon.tile;
         eq(children[1], hit.counter, "keeps existing number and flow order");
-        eq(tile.width, 16., "compact icon"); eq(tile.height, 8., "aspect ratio preserved");
+        eq(tile.width, 19.2, "compact icon"); eq(tile.height, 9.6, "aspect ratio preserved");
         eq(tile.dx, 0., "centred private tile"); eq(tile.texture, art.texture, "shares native texture");
         eq(art.width, 256., "shared skill art unchanged");
         G.refreshStyles(icon.dom, {visible:false});
@@ -123,6 +177,7 @@ class DamageSkillIconsTest {
         var next = display("Hit"); DamageSkillIcons.apply(next,config);
         eq(next.counter.parent.children[0].tile != tile,true,"new scene gets a fresh tile wrapper");
         network(config, next.counter.parent.children[0].tile);
+        sizes(config);
         trace('Damage skill icons: $checks checks passed');
     }
 }

@@ -6,6 +6,7 @@ class GameAccess {
     public static var skillRefs:Map<String, Dynamic> = [];
     public static var data:Dynamic;
     public static var tileLoads:Int = 0;
+    public static var fontProbes = 0;
     public static var bitmapCreates:Int = 0;
     /** DOMKit inline styles win over stylesheet rules during delayed refresh. */
     public static function refreshStyles(dom:Dynamic, rules:Dynamic):Void {
@@ -34,6 +35,10 @@ class GameAccess {
         return value == null ? [] : cast value;
     public static function enumeration(type:String, name:String):Dynamic return type + "." + name;
     public static function create(type:String, args:Array<Dynamic>):Dynamic return switch type {
+        case "h2d.Object": {parent:args[0]};
+        case "domkit.Properties": {obj:args[0], component:args[1]};
+        case "ui.comp.FmtText":
+            var label:Dynamic = {parent:args[1], font:{size:12}}; label.dom = {obj:label}; label;
         case "h3d.MatrixImpl": {};
         case "h3d.pass.ColorMatrixShader": {maskMatA__: {}, maskMatB__: {}, maskChannel__: {}};
         case "h2d.filter.Shader": {kind: "gradient", shader: args[0], pass: {shader: args[0]}};
@@ -65,6 +70,16 @@ class GameAccess {
         throw "Unexpected static call: " + type + "." + name;
     }
     public static function call(type:String, name:String, o:Dynamic, ?args:Array<Dynamic>):Dynamic {
+        if (type == "domkit.CssStyle" && name == "applyStyle") {
+            fontProbes++;
+            var leaf = args[0], inner = leaf.obj.parent, root = inner.parent;
+            if (root.parent != null || root.dom.component != "damage-display" || inner.dom.component != "flow"
+                || leaf.component != "text" || leaf.id != 17 || (cast root.dom.classes:Array<String>).indexOf("crit") >= 0)
+                throw "Incorrect neutral style context";
+            leaf.obj.font = {size:o.normal}; return null;
+        }
+        if (type == "hl.types.ArrayBytes_Int" && name == "copy") return (cast o:Array<String>).copy();
+        if (type == "domkit.Properties" && name == "removeClass") return (cast o.classes:Array<String>).remove(args[0]);
         if (type == "st.skill.ScriptHitData" && name == "get_source") return o.instigator;
         if (type == "h2d.Flow" && name == "addChildAt") {
             var child:Dynamic = args[0];

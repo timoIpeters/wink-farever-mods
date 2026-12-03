@@ -173,16 +173,16 @@ class MoreSettingsMod {
         // HealDisplay calls this base initializer, then changes its component.
         // Style healing once, after the complete subclass initialization.
         if (G.isA(instance, "ui.comp.HealDisplay")) return;
-        try DamageSkillIcons.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
         try FancyDamageNumbers.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
         try DamageNumberAppearance.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
+        try DamageSkillIcons.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
     }
 
     @:hlx.postfix(ui.comp.HealDisplay.init)
     static function afterHealDisplayInit(instance:Dynamic, result:Void):Void {
-        try DamageSkillIcons.apply(instance, config, true) catch (error:Dynamic) damageNumberError(error);
         try FancyDamageNumbers.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
         try DamageNumberAppearance.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
+        try DamageSkillIcons.apply(instance, config, true) catch (error:Dynamic) damageNumberError(error);
     }
 
     @:hlx.postfix(ui.hud.EffectsFeed.displayDamage)
@@ -196,9 +196,9 @@ class MoreSettingsMod {
         var row:Dynamic;
         try row = HealingFeed.finish(instance) catch (error:Dynamic) { damageNumberError(error); return; }
         if (row == null) return;
-        try DamageSkillIcons.applyHealingFeed(row, damage, config) catch (error:Dynamic) damageNumberError(error);
         try FancyDamageNumbers.applyHealingFeed(row, damage, config) catch (error:Dynamic) damageNumberError(error);
         try DamageNumberAppearance.healingFeed(row, config) catch (error:Dynamic) damageNumberError(error);
+        try DamageSkillIcons.applyHealingFeed(row, damage, config) catch (error:Dynamic) damageNumberError(error);
     }
 
     @:hlx.postfix(h2d.filter.Filter.bind)
