@@ -1,6 +1,6 @@
 {
-  "project": "trade-and-marketplace",
-  "version": "1.4.5",
+  "project": "group-finder",
+  "version": "1.0.3",
   "commit": "13f7753ada0f8f77899143fd9404e85f1ad77e0d",
   "notes": "Obral Ascent compatibility update",
   "dry_run": false
