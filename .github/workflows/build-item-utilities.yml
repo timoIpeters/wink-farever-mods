@@ -67,6 +67,8 @@ jobs:
           ../.preset-hashlink/hl build/arsenal-preset-test.hl
           haxe -cp src -cp tests/bank-stubs -cp tests -main BankAffinityTest -hl build/bank-affinity-test.hl
           ../.preset-hashlink/hl build/bank-affinity-test.hl
+          haxe -cp src -cp tests/appearance-stubs -cp tests -main NativeAppearanceTest -hl build/native-appearance-test.hl
+          ../.preset-hashlink/hl build/native-appearance-test.hl
 
   build:
     needs: test

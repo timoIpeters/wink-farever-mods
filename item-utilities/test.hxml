@@ -124,3 +124,9 @@
 -cp tests
 -main ArsenalPresetTest
 --interp
+--next
+-cp src
+-cp tests/appearance-stubs
+-cp tests
+-main NativeAppearanceTest
+--interp

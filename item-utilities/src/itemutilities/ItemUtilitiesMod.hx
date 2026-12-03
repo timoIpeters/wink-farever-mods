@@ -497,7 +497,9 @@ class ItemUtilitiesMod {
     @:hlx.postfix(ui.win.TalentView.init)
     static function afterTalentViewInit(instance:Dynamic, result:Void):Void {
         activeTalentView = instance;
-        activeTalentRoot = null;
+        // December nests the root group inside a navigation row and exposes
+        // it directly. The draw-time child scan remains the older-UI fallback.
+        activeTalentRoot = fieldOrNull(instance, "branchRoot");
         syncSelectedTalentPreset();
     }
 

@@ -73,13 +73,15 @@ class NativeAppearance {
             // Native checks include slot compatibility, class aptitudes, and
             // collection ownership. The boolean wrapper avoids enum indices
             // and does not execute changes.
-            if (call("st.Loadout", "canSetAppearance", loadout, [choices.get(rule.slot), rule.slot]) != true)
+            if (call("st.Loadout", "canSetAppearance", loadout, [choices.get(rule.slot), rule.slot, null]) != true)
                 throw "A saved appearance is unavailable or cannot be used by this character.";
         }
     }
 
     public static function apply(loadout:Dynamic, slot:String, item:String, callback:Bool->Void):Void {
-        call("st.Loadout", "setAppearance", loadout, [item, slot, callback]);
+        // The December client added an optional check-bypass flag before the
+        // callback. Match GearAppearance.equip: null keeps normal validation.
+        call("st.Loadout", "setAppearance", loadout, [item, slot, null, callback]);
     }
 
     public static function refreshView(view:Dynamic, loadout:Dynamic):Void {
