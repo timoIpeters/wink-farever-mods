@@ -14,7 +14,7 @@ A native party damage/healing meter with fight history, detailed reports, and Fa
 
 Reports reflect events observed by your client, so totals can differ between players. Older logs may not contain every detail available in new reports. In detailed reports, **Damage dealt** initially selects **You**; select another source or **All sources** to see recorded party hits.
 
-On the December client, hit effects identify an attacker and skill, but only a damage result received by the client supplies the exact amount. To check what your client receives, set `debug` to `true` in the DPS Meter configuration and restart the game. After leaving combat, the HLX log's `[DPS Meter] Damage transport:` line counts ally hit effects separately from exact ally and self packets. Effect counts are not damage totals.
+On the December client, hit effects identify an attacker and skill, but only a damage result received by the client supplies the exact amount. To check what your client receives, set `debug` to `true` in the DPS Meter configuration and restart the game. After about three seconds without a counted observation, or when you leave combat, the HLX log's `[DPS Meter] Damage transport:` line counts ally hit effects separately from exact ally and self packets. Effect counts are not damage totals.
 
 ## Fareverly
 

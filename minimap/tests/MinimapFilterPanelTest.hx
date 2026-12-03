@@ -15,9 +15,9 @@ class MinimapFilterPanelTest {
         checks++; if (Math.abs(a-b) > 0.000001) throw why + ': expected $b, got $a';
     }
     static function mirroredControls(filters:MainMapFilters):Void {
-        for (round in [true, false]) for (size in [160,400]) for (edge in [true,false]) {
-            var extent = size + (round ? 0 : 2 * minimap.MinimapGeometry.FRAME_BORDER);
-            var screen = 1400., leftX = edge ? 0. : 450., rightX = screen - leftX - extent;
+        for (round in [true, false]) for (size in [160,250,400]) for (clearance in [0.,24.,450.]) {
+            var extent = size + 2 * minimap.MinimapGeometry.FRAME_BORDER;
+            var screen = 1400., leftX = clearance, rightX = screen - leftX - extent;
             var top = size == 400 ? 390. : 20.;
             var bars:Array<MainMapFilterBar> = [];
             for (_ in 0...2) {
@@ -31,21 +31,31 @@ class MinimapFilterPanelTest {
                 left.updateHud(size, round, screen, 800, leftX, top, time, false);
                 right.updateHud(size, round, screen, 800, rightX, top, time, true);
                 var scale = G.number(left.root.scale), bw = 48 * scale;
-                near(G.number(right.gear.object.x), extent - G.number(left.gear.object.x) - bw, 'Gear mirrors without mirroring its artwork');
+                var gearX = G.number(right.gear.object.x);
+                if (round) {
+                    var r = size / 2 + bw / 2 + 10 * scale;
+                    near(gearX + bw/2, extent/2 + Math.cos(50 * Math.PI/180) * r, 'Round gear remains on its upper-right arc regardless of screen clearance');
+                } else near(gearX + bw, extent, 'Square gear stays flush to the right frame edge');
                 near(G.number(right.gear.object.y), G.number(left.gear.object.y), 'Gear preserves height');
                 eq(right.root.visible, left.root.visible, 'Opening and closing visibility matches');
                 for (i in 0...left.buttons.length) {
                     var a = left.buttons[i].object, b = right.buttons[i].object;
                     var ax = G.number(left.root.x) + G.number(a.x) * scale;
                     var bx = G.number(right.root.x) + G.number(b.x) * scale;
-                    near(bx, extent - ax - bw, 'Every animation position is reflected');
-                    near(G.number(b.y), G.number(a.y), 'Mirrored controls follow the same vertical path');
+                    if (clearance == 450.) {
+                        near(bx, extent - ax - bw - (round ? minimap.MinimapGeometry.FRAME_BORDER : 0), 'Unconstrained animation mirrors about the frame');
+                        near(G.number(b.y), G.number(a.y), 'Unconstrained controls follow the same vertical path');
+                    }
+                    if (right.expansion == 0) near(bx, gearX, 'Retracted filters coincide with the stationary gear');
+                    if (right.expansion == 1 && i == 0 && !round && clearance < bw) {
+                        eq(G.number(b.y) * scale >= bw, true, 'First open button clears the fixed corner in a narrow rail');
+                    }
                     eq(rightX + bx >= 0 && rightX + bx + bw <= screen, true, 'Right rail remains on screen');
                 }
                 if (time == 100.28) {
                     left.buttons[2].object.onRightClick(); right.buttons[2].object.onRightClick();
                     var pw = 286 * G.number(right.popup.scale);
-                    eq(Math.abs((leftX + G.number(left.popup.x)) + (rightX + G.number(right.popup.x)) + pw - screen) <= 1,
+                    if (clearance == 450.) eq(Math.abs((leftX + G.number(left.popup.x)) + (rightX + G.number(right.popup.x)) + pw - screen) <= (round ? minimap.MinimapGeometry.FRAME_BORDER + 1 : 1),
                         true, 'Popup placement and edge fallback mirror too');
                     eq(rightX + G.number(right.popup.x) >= 0 && rightX + G.number(right.popup.x) + pw <= screen,
                         true, 'Right popup stays visible');

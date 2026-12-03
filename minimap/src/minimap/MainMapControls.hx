@@ -45,11 +45,11 @@ class MainMapControls {
         if (!zoomRequests.exists(window)) return;
         var requested:Float = zoomRequests.get(window);
         zoomRequests.remove(window);
-        // Keep the native anchor/panning math, then extend only the requested
-        // end of its range: travel zooms farther out, the regular map farther in.
+        // Both maps can zoom out to half their native minimum. Only the regular
+        // map extends zoom-in; the game still owns smooth zoom and anchors.
         var clamped = G.number(G.field(window, "targetZoom"));
         var travel = G.call("ui.win.MapWindow", "isSelector", window) == true;
-        if (clamped > 0 && travel && requested < clamped) {
+        if (clamped > 0 && requested < clamped) {
             G.set(window, "targetZoom", Math.max(requested, clamped * 0.5));
             extendedWindows.set(window, true);
         } else if (clamped > 0 && !travel && requested > clamped) {

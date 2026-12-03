@@ -63,6 +63,18 @@ class DecemberCombatTest {
         check(c.model.history.length == 1 && c.model.history[0].outcome == "Victory"
             && c.model.history[0].players[G.uid(me)].damage == 50 && mine.kills == 0,
             "Death before the last amount keeps one fight, without assigning a killer");
+        // Observe a separate, ally-only burst without calling combatEnter/Exit.
+        c.flushDamageTransport(12, true);
+        var messages:Array<String> = [], previousTrace = haxe.Log.trace;
+        haxe.Log.trace = function(v:Dynamic, ?info:haxe.PosInfos):Void { messages.push(Std.string(v)); };
+        c.frames.visual(boss, {skill:b}, 15.); c.frames.visual(boss, {skill:b}, 16.);
+        c.update({hero:me}, 18.8);
+        check(messages.length == 0, "Idle timer starts at the last counted observation");
+        c.update({hero:me}, 19.2);
+        c.update({hero:me}, 23.); c.flushDamageTransport(24., true);
+        haxe.Log.trace = previousTrace;
+        check(messages.length == 1 && messages[0].indexOf("ally hit effects=2, exact ally packets=0, exact self packets=0") >= 0,
+            "Ally-only diagnostics print once, with no personal combat exit or invented amount");
         var r:Dynamic = {gameVersion:"0.4.0.34420", gameBranch:"MAIN", dpsMeterVersion:"dev+abc",
             recordingComplete:true, outcome:"Victory", id:"x", category:"Boss Dungeons", bossKind:"Boss"};
         check(!FareverlyContract.candidate(r), "This client compatibility build cannot upload test captures");

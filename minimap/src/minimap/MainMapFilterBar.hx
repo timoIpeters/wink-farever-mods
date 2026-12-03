@@ -163,7 +163,8 @@ class MainMapFilterBar {
 
     function layoutHud():Void {
         var scale = hudScale();
-        var extent = circular ? mapSize : mapSize + MinimapGeometry.FRAME_BORDER * 2;
+        var border = MinimapGeometry.FRAME_BORDER;
+        var extent = mapSize + 2 * border;
         // Lay out the original left path using the selected side's clearance,
         // then reflect positions only. Artwork and text remain upright.
         var edgeX = rightSide ? width - panelX - extent : panelX;
@@ -172,14 +173,18 @@ class MainMapFilterBar {
             // Use the fully expanded arc for screen-edge clearance, so it stays
             // stationary throughout the animation. Interpolate angles, not chords.
             var minX = center - radius - BUTTON_SIZE / 2;
-            var shift = Math.max(0, 4 - edgeX - minX * scale);
+            // The right gear is anchored to the drawn circle. Constrain individual
+            // filter buttons at the viewport edge, not the entire arc and its gear.
+            var shift = rightSide ? border : Math.max(0, 4 - edgeX - minX * scale);
             position(root, shift, 0);
             var gearAngle = 230 * Math.PI / 180;
             position(gear.object, shift + (center + Math.cos(gearAngle) * radius - BUTTON_SIZE / 2) * scale,
                 (center + Math.sin(gearAngle) * radius - BUTTON_SIZE / 2) * scale);
             for (i in 0...buttons.length) {
                 var angle = (230 - 100 * (i + 1) / buttons.length * expansion) * Math.PI / 180;
-                position(buttons[i].object, center + Math.cos(angle) * radius - BUTTON_SIZE / 2,
+                var bx = center + Math.cos(angle) * radius - BUTTON_SIZE / 2;
+                if (rightSide) bx = Math.max(bx, (4 - edgeX - shift) / scale);
+                position(buttons[i].object, bx,
                     center + Math.sin(angle) * radius - BUTTON_SIZE / 2);
             }
         } else {
@@ -197,16 +202,19 @@ class MainMapFilterBar {
             var cornerY = rowY / scale, stride = cornerY / intervals;
             // At the screen's left edge the rail moves inward; leave enough
             // space beside it that the first filter cannot hide under the gear.
-            var gearX = Math.max(0, left + buttonHeight + HUD_MAP_GAP);
-            var lead = (gearX - left) / scale;
+            var gearX = rightSide ? 0. : Math.max(0, left + buttonHeight + HUD_MAP_GAP);
+            var startX = (gearX - left) / scale, lead = Math.abs(startX);
+            // If there is no room for a full button outside this corner, start
+            // an interval lower rather than moving the gear into the map.
+            var firstSlot = rightSide && gearX - left < buttonHeight ? 1 : 0;
             position(gear.object, gearX, top);
             position(root, left, top);
             for (i in 0...buttons.length) {
-                var slot = i;
+                var slot = i + firstSlot;
                 var endX = slot <= sideCount ? 0. : (slot - sideCount - 1) * stride;
                 var endY = slot <= sideCount ? slot * stride : cornerY;
                 var distance = (lead + endY + endX) * expansion;
-                if (distance < lead) position(buttons[i].object, lead - distance, 0);
+                if (distance < lead) position(buttons[i].object, startX * (1 - distance / lead), 0);
                 else {
                     distance -= lead;
                     position(buttons[i].object, Math.max(0, distance - cornerY), Math.min(distance, cornerY));

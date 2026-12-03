@@ -33,7 +33,8 @@ class MainMapControlsTest {
         eq(blocks(w),true,'Closing restores flags'); eq(c.suppressMapMovement,false,'Closing clears input scope');
         var allowed:Dynamic={windowFlags:14}; c.update(allowed,s); c.remove(allowed);
         eq(allowed.windowFlags,14,'Preexisting permission retained');
-        eq(clamp(c,w,s,0.1),0.5,'Native minimum retained'); eq(clamp(c,w,s,1.5),1.5,'Normal zoom retained');
+        eq(clamp(c,w,s,0.1),0.25,'Overworld map shows twice the span at minimum zoom');
+        eq(clamp(c,w,s,0.36),0.36,'Overworld accepts intermediate zoom beyond native range'); eq(clamp(c,w,s,1.5),1.5,'Normal zoom retained');
         eq(clamp(c,w,s,3.),3.,'Extra zoom works'); eq(clamp(c,w,s,20.),4.,'Maximum doubled');
         eq(clamp(c,w,s,3.5),3.5,'Zoom out from extra range works'); eq(clamp(c,selector,s,20.),2.,'Selector zoom unchanged');
         eq(clamp(c,selector,s,0.1),0.25,'Fast travel can zoom out to half the native minimum');
@@ -46,6 +47,7 @@ class MainMapControlsTest {
         eq(clamp(c,w,s,5.),4.,'Retired override preference cannot disable extra zoom');
         s.mainMapEnabled=false; c.update(w,s); eq(w.targetZoom,2.,'Disable mod restores normal range');
         eq(clamp(c,w,s,5.),2.,'Disabled mod uses native clamp');
+        eq(clamp(c,w,s,0.1),0.5,'Disabled mod retains native minimum');
         s.mainMapEnabled=false; c.update(w,s); eq(blocks(w),true,'Disable mod restores lock');
         s.mainMapEnabled=true; c.update(w,s); c.dispose(); eq(blocks(w),true,'Teardown restores flags');
         Sys.println('Main-map controls: $checks checks passed.');
