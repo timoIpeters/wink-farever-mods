@@ -47,21 +47,21 @@ class CollectorHoneyzabethTest {
         check(model.current == null, "Native combat entry still waits for damage");
         var damage:Dynamic = {source:hero, weakSource:"me", skill:{kind:"Rogue_Attack"},
             _amount:100., _critical:false, _kill:false, effect:0, physical:true, magical:false};
-        collector.damage(mini, damage, 11);
+        DisplayFixture.damage(collector, mini, damage, 11);
         var original = model.current;
         check(original != null && original.start == 11 && original.bossKind == "Cleodora"
             && original.bossUid == "queen" && original.bossName == "Queen Honeyzabeth",
             "Real collector damage to a miniboss starts the Honeyzabeth encounter");
-        damage._kill = true; collector.damage(mini, damage, 12);
+        damage._kill = true; DisplayFixture.damage(collector, mini, damage, 12);
         miniObjective.completed = true;
         hero.isInCombat = false; collector.combatExit("me", 13); collector.update(app, 30);
         check(model.current == original && original.duration(30) == 19 && model.history.length == 0,
             "The replicated queen combat flag preserves the encounter between miniboss phases");
         queen.phase = 3; hero.isInCombat = true; collector.combatEnter("me", 31);
-        damage._kill = false; damage._amount = 300.; collector.damage(queen, damage, 32);
+        damage._kill = false; damage._amount = 300.; DisplayFixture.damage(collector, queen, damage, 32);
         check(model.current == original && original.start == 11 && original.players["me"].damage == 500,
             "The attackable queen resumes the same timer and damage totals");
-        damage._kill = true; damage._amount = 400.; collector.damage(queen, damage, 40);
+        damage._kill = true; damage._amount = 400.; DisplayFixture.damage(collector, queen, damage, 40);
         queen.dead = true; queen.isInCombat = false; hero.isInCombat = false;
         collector.combatExit("me", 40); collector.update(app, 41);
         check(model.history.length == 1 && model.history[0].outcome == "Victory"
@@ -74,7 +74,7 @@ class CollectorHoneyzabethTest {
         layer.units = [queen, nextQueen, mini]; collector.update(app, 45);
         check(model.dungeonBoss.uid == "next-queen", "A dead cached queen does not hide a new attempt's boss entity");
         hero.isInCombat = true; collector.combatEnter("me", 50);
-        damage._kill = true; damage._amount = 25.; collector.damage(mini, damage, 51);
+        damage._kill = true; damage._amount = 25.; DisplayFixture.damage(collector, mini, damage, 51);
         hero.isInCombat = false; collector.combatExit("me", 52);
         nextQueen.isInCombat = false; collector.update(app, 53); collector.update(app, 54);
         check(model.current == null && model.history.length == 2 && model.history[1].outcome == "Defeat"
@@ -83,7 +83,7 @@ class CollectorHoneyzabethTest {
 
         hero.isInCombat = true; collector.combatEnter("me", 60);
         nextQueen.isInCombat = true;
-        damage._kill = true; collector.damage(nextQueen, damage, 61);
+        damage._kill = false; DisplayFixture.damage(collector, nextQueen, damage, 61);
         check(model.current.defeated == false, "Lethal-looking queen damage does not itself confirm her death");
         // isDead() includes removed entities in the real client. Unloading
         // must not turn a wipe into a win, even if other goals are completed.
@@ -93,7 +93,7 @@ class CollectorHoneyzabethTest {
             "An unloaded queen and completed miniboss goals cannot confirm victory");
 
         hero.isInCombat = true; collector.combatEnter("me", 70);
-        damage._kill = true; collector.damage(mini, damage, 71);
+        damage._kill = true; DisplayFixture.damage(collector, mini, damage, 71);
         objective.completed = true; hero.isInCombat = false;
         collector.update(app, 72); collector.update(app, 73);
         check(model.history.length == 4 && model.history[3].outcome == "Victory",
@@ -121,11 +121,11 @@ class CollectorHoneyzabethTest {
         hero.isInCombat = true; collector.combatEnter("me", 10);
         var damage:Dynamic = {source:hero, weakSource:"me", skill:{kind:"Rogue_Attack"},
             _amount:100., _critical:false, _kill:false, effect:0, physical:true, magical:false};
-        collector.damage(mini, damage, 11); var fight = model.current;
+        DisplayFixture.damage(collector, mini, damage, 11); var fight = model.current;
         check(fight.victoryKind == "Queenslayer" && fight.victoryUid == "" && !fight.defeated,
             "Heroic requires Queenslayer even before he has spawned");
-        collector.damage(queen, damage, 20);
-        damage._kill = true; collector.damage(queen, damage, 30);
+        DisplayFixture.damage(collector, queen, damage, 20);
+        damage._kill = true; DisplayFixture.damage(collector, queen, damage, 30);
         queen.dead = true; queen.isInCombat = false; queenGoal.completed = true;
         model.onTargetDeath("queen", 30);
         check(!fight.defeated, "Honeyzabeth's death RPC cannot confirm Heroic victory");
@@ -139,10 +139,10 @@ class CollectorHoneyzabethTest {
         check(model.current == fight && model.history.length == 0,
             "Local combat exit cannot end an active Queenslayer phase");
         hero.isInCombat = true; collector.combatEnter("me", 34);
-        damage._kill = false; collector.damage(finalBoss, damage, 35);
+        damage._kill = false; DisplayFixture.damage(collector, finalBoss, damage, 35);
         check(fight.bossKind == "Cleodora" && fight.bossUid == "queen" && fight.start == 11
             && fight.players["me"].damage == 400, "Heroic retains Honeyzabeth identity and all phases' damage");
-        damage._kill = true; collector.damage(finalBoss, damage, 40);
+        damage._kill = true; DisplayFixture.damage(collector, finalBoss, damage, 40);
         finalBoss.dead = true; finalBoss.isInCombat = false;
         model.onTargetDeath("queenslayer", 40);
         check(!fight.defeated, "Queenslayer death RPC waits for the completed server objective");
@@ -158,7 +158,7 @@ class CollectorHoneyzabethTest {
         finalGoal.completed = false; finalBoss.dead = false; finalBoss.removed = false;
         layer.units = [queen, mini]; ctx.dungeonState = "BossPhase";
         collector = new Collector(MeterConfig.defaults()); collector.update(app, 50); model = collector.model;
-        hero.isInCombat = true; collector.combatEnter("me", 60); collector.damage(mini, damage, 61);
+        hero.isInCombat = true; collector.combatEnter("me", 60); DisplayFixture.damage(collector, mini, damage, 61);
         queen.dead = true; queen.isInCombat = false; queenGoal.completed = true;
         layer.units.push(finalBoss); finalBoss.isInCombat = true; collector.update(app, 62);
         finalBoss.dead = true; finalBoss.isInCombat = false;
@@ -172,7 +172,7 @@ class CollectorHoneyzabethTest {
 
         // The server's exact alternate-boss objective also covers an external
         // final blow when the boss entity/death RPC is outside the client's view.
-        hero.isInCombat = true; collector.combatEnter("me", 70); collector.damage(mini, damage, 71);
+        hero.isInCombat = true; collector.combatEnter("me", 70); DisplayFixture.damage(collector, mini, damage, 71);
         finalBoss.dead = false; finalBoss.removed = false; finalBoss.isInCombat = true;
         collector.update(app, 71.5);
         finalBoss.removed = true; finalBoss.isInCombat = false;
@@ -213,7 +213,7 @@ class CollectorHoneyzabethTest {
         f.queenGoal.completed = false; f.damage._kill = false;
         f.layer.units = [f.queen, f.mini];
         f.collector.combatEnter("me", at);
-        f.collector.damage(f.mini, f.damage, at + 1);
+        DisplayFixture.damage(f.collector, f.mini, f.damage, at + 1);
     }
     static function finalPhase(f:HeroicFixture, at:Float):Void {
         f.queen.dead = true; f.queen.isInCombat = false; f.queenGoal.completed = true;
@@ -230,8 +230,8 @@ class CollectorHoneyzabethTest {
 
     static function brokenHeroicInstance():Void {
         var f = fixture(); pull(f, 10); finalPhase(f, 20);
-        f.collector.damage(f.slayer, f.damage, 21);
-        f.damage._kill = true; f.collector.damage(f.slayer, f.damage, 22);
+        DisplayFixture.damage(f.collector, f.slayer, f.damage, 21);
+        f.damage._kill = true; DisplayFixture.damage(f.collector, f.slayer, f.damage, 22);
         f.slayer.dead = true; f.slayer.isInCombat = false;
         f.collector.dungeonVictory(f.ctx, 22);
         check(f.model.current.defeated && !f.finalGoal.completed,
@@ -261,7 +261,7 @@ class CollectorHoneyzabethTest {
         f.hero.isInCombat = false; f.collector.combatExit("me", 61.5);
         check(f.model.current == retry && !retry.defeated,
             "Stale completion cannot cut the Queen-to-Queenslayer transition short on a retry");
-        finalPhase(f, 62); f.collector.damage(f.slayer, f.damage, 63);
+        finalPhase(f, 62); DisplayFixture.damage(f.collector, f.slayer, f.damage, 63);
         f.model.onTargetDeath("queenslayer", 64); f.slayer.dead = true;
         close(f, 64);
         check(f.model.history[4].outcome == "Defeat" && !uploadable(f, 4),
@@ -281,7 +281,7 @@ class CollectorHoneyzabethTest {
             "Even a delayed objective transition cannot win a retry that never reached Queenslayer");
         f = fixture(); pull(f, 10);
         f.finalGoal.completed = true; f.collector.update(f.app, 12);
-        finalPhase(f, 20); f.collector.damage(f.slayer, f.damage, 21); close(f, 23);
+        finalPhase(f, 20); DisplayFixture.damage(f.collector, f.slayer, f.damage, 21); close(f, 23);
         check(f.model.history[0].outcome == "Defeat" && !uploadable(f, 0),
             "Premature objective completion cannot be banked for a later Queenslayer phase");
     }
@@ -295,7 +295,7 @@ class CollectorHoneyzabethTest {
         f.collector.combatExit("me", 20);
         check(f.model.current == null && !f.model.lastCombat.defeated,
             "Uncorroborated victory event waits in only the current fight's grace period");
-        f.damage._kill = true; f.collector.damage(f.slayer, f.damage, 20.1);
+        f.damage._kill = true; DisplayFixture.damage(f.collector, f.slayer, f.damage, 20.1);
         f.collector.update(f.app, 21);
         check(f.model.history.length == 1 && f.model.history[0].outcome == "Victory"
             && f.model.history[0].start == 11 && f.model.history[0].duration() == 9
@@ -304,14 +304,14 @@ class CollectorHoneyzabethTest {
 
         f = fixture(); pull(f, 10);
         f.collector.dungeonVictory(f.ctx, 12);
-        finalPhase(f, 20); f.collector.damage(f.slayer, f.damage, 21);
-        f.damage._kill = true; f.collector.damage(f.slayer, f.damage, 22);
+        finalPhase(f, 20); DisplayFixture.damage(f.collector, f.slayer, f.damage, 21);
+        f.damage._kill = true; DisplayFixture.damage(f.collector, f.slayer, f.damage, 22);
         close(f, 23);
         check(f.model.history[0].outcome == "Defeat",
             "An early queen-phase notification cannot be banked for a later final phase");
 
         f = fixture(); pull(f, 10); finalPhase(f, 20);
-        f.collector.damage(f.slayer, f.damage, 21);
+        DisplayFixture.damage(f.collector, f.slayer, f.damage, 21);
         for (context in [null, {layer:{}, activity:f.ctx.activity},
             {layer:f.layer, activity:{}}, {layer:f.layer, activity:f.ctx.activity}])
             f.collector.dungeonVictory(context, 22);

@@ -106,7 +106,7 @@ class RiftTracker {
         var index = phase == 2 ? 1 : phase;
         if (phase >= 1 && !bossHit) {
             // A final gate kill can arrive just after the boss appears.
-            if (e.kill && e.time <= ended[0] + FINAL_DAMAGE_SECONDS
+            if ((e.kill || e.targetDied == true) && e.time <= ended[0] + FINAL_DAMAGE_SECONDS
                 && (fights[1] == null || (fights[0] != null && fights[0].targets.exists(e.target)))) index = 0;
             else if (fights[1] == null) return; // Start the boss timer on its first hit.
         }
@@ -115,7 +115,7 @@ class RiftTracker {
         if (closed) {
             // Allow late lethal RPCs before exporting, including a one-shot
             // whose objective completion arrived before its only damage event.
-            if (!e.kill || e.effect == 1 || exported[index] || e.time < ended[index]
+            if ((!e.kill && e.targetDied != true && !(index == 1 && bossHit)) || e.effect == 1 || exported[index] || e.time < ended[index]
                 || e.time > ended[index] + FINAL_DAMAGE_SECONDS) return;
             if (index == 1 && (!bossHit || (fight != null && fight.bossUid != e.target))) return;
         }

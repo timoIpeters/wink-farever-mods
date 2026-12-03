@@ -15,7 +15,7 @@ class CastCountingTest {
         var leap:Dynamic = {__type:"st.skill.Skill", __uid:"leap", owner:me, kind:"BroodLeap"};
         var pulse:Dynamic = {__type:"st.skill.Skill", __uid:"pulse", owner:me, kind:"BroodLeapExplosion", origin:leap};
         var target:Dynamic = {__uid:"boss", kind:"Boss", inf:{flags:16}};
-        var hit = (skill:Dynamic, owner:Dynamic, time:Float) -> c.damage(target,
+        var hit = (skill:Dynamic, owner:Dynamic, time:Float) -> DisplayFixture.damage(c, target,
             {source:owner, skill:skill, _amount:100., effect:0}, time);
         c.skillUse(leap, null);
         check(c.model.current == null && c.model.boss == null, "A skill start cannot start encounter timers");
@@ -47,7 +47,7 @@ class CastCountingTest {
         check(fight.players["ally"].skills["BroodLeap"].casts == 1 && p.skills["BroodLeap"].casts == 3,
             "Remote activations are independent for each player");
         var heal:Dynamic = {__type:"st.skill.Status", __uid:"heal", owner:me, instigator:me, kind:"BroodHeal", origin:leap};
-        for (time in [25., 26.]) c.healing(me,
+        for (time in [25., 26.]) DisplayFixture.heal(c, me,
             {source:me, target:ally, skill:heal, _amount:50., effect:1, stepIdx:0}, time);
         c.healingCapture.flush(30, true);
         check(p.healingSkills["BroodLeap"].casts == 3 && p.healingSkills["BroodLeap"].hits == 2

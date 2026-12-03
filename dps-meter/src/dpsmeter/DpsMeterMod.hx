@@ -80,6 +80,7 @@ class DpsMeterMod {
     static function finishHistory():Void {
         try {
             if (collector != null && writer != null) {
+                collector.frames.flush(haxe.Timer.stamp(), true);
                 collector.healingCapture.flush(haxe.Timer.stamp(), true);
                 collector.model.reset(haxe.Timer.stamp());
                 flushFights();
@@ -138,10 +139,10 @@ class DpsMeterMod {
     static function onProgressSync(instance:Dynamic, context:Dynamic, result:Void):Void {
         if (kills != null) kills.synced(instance);
     }
-    @:hlx.prefix(ent.Unit.rpcDisplayHeal__impl)
-    static function collectHealing(instance:Dynamic, damage:Dynamic):HlxPrefixResult<Void> {
-        if (collector != null) try collector.healing(instance, damage, haxe.Timer.stamp()) catch (_:Dynamic) {}
-        return Continue;
+    @:hlx.postfix(ent.Unit.rpcDisplayHeal__impl)
+    static function collectHealing(instance:Dynamic, info:Dynamic, target:hl.I64, result:Void):Void {
+        if (collector != null && config.enabled && info != null && G.field(instance, "simulatingServer") != true)
+            try collector.healing(DisplayHit.resolve(target), new DisplayHit(info, false), haxe.Timer.stamp()) catch (_:Dynamic) {}
     }
     @:hlx.prefix(ent.UnitAttributes.set_health)
     static function observeHealth(instance:Dynamic, value:Float):HlxPrefixResult<Float> {
@@ -155,15 +156,17 @@ class DpsMeterMod {
         return Continue;
     }
 
-    @:hlx.prefix(ent.Unit.rpcReceiveDamage__impl)
-    static function onDamage(instance:Dynamic, damage:Dynamic):HlxPrefixResult<Void> {
-        // Healing has one canonical collection route, even if a game effect
-        // sends both a generic damage notification and a heal notification.
-        if (G.integer(G.field(damage, "effect")) != 1) {
-            var now = haxe.Timer.stamp();
-            if (timeline != null) try timeline.damage(instance, damage, now) catch (error:Dynamic) timeline.report(error);
-            if (collector != null) try collector.damage(instance, damage, now) catch (_:Dynamic) collector.interruptRecording();
-        }
+    @:hlx.prefix(ent.Unit.rpcDisplayDamage__impl)
+    static function onDamage(instance:Dynamic, info:Dynamic):HlxPrefixResult<Void> {
+        if (collector != null && config.enabled && info != null && G.field(instance, "simulatingServer") != true)
+            try collector.frames.packet(instance, new DisplayHit(info, true), haxe.Timer.stamp())
+            catch (_:Dynamic) collector.interruptRecording();
+        return Continue;
+    }
+    @:hlx.prefix(ent.Unit.playHitDamage)
+    static function damageSkill(instance:Dynamic, data:Dynamic):HlxPrefixResult<Void> {
+        if (collector != null && config.enabled && data != null && G.field(instance, "simulatingServer") != true)
+            try collector.frames.visual(instance, data, haxe.Timer.stamp()) catch (_:Dynamic) {}
         return Continue;
     }
     @:hlx.postfix(ent.Foe.set_summonSourceSkill)
@@ -198,7 +201,7 @@ class DpsMeterMod {
     }
     @:hlx.postfix(st.skill.BaseSkill.clientsPlayStep__impl)
     static function recordPassiveProcStep(instance:Dynamic, step:String, rank:Dynamic,
-        variation:String, target:Dynamic, result:Void):Void {
+        variation:String, target:Dynamic, position:Dynamic, result:Void):Void {
         // The shipped client receives skill steps here. Passive procs can
         // execute without Skill.start; AoE hits and DoT ticks arrive later.
         if (collector != null) try collector.procStep(instance, haxe.Timer.stamp())
@@ -341,7 +344,7 @@ class DpsMeterMod {
             }
             if (config.enabled) collector.update(instance, now);
             else {
-                collector.interruptRecording(); collector.healingCapture.flush(now, true);
+                collector.frames.clear(); collector.interruptRecording(); collector.healingCapture.flush(now, true);
                 timeline.update(G.field(instance, "hero"), now);
             }
             flushFights();

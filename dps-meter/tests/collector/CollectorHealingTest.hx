@@ -18,7 +18,7 @@ class CollectorHealingTest {
         c.hero = me; c.layer = layer; c.model.me = "me";
         c.model.party["me"] = true; c.model.party["healer"] = true;
         c.combatEnter("me", 10);
-        c.damage({__uid: "boss", inf: {flags: 16}, kind: "Boss"},
+        DisplayFixture.damage(c, {__uid: "boss", inf: {flags: 16}, kind: "Boss"},
             {source: me, skill: {kind: "Priest_Attack"}, _amount: 100., effect: 0}, 10);
         var attributes:Dynamic = {unit: me, health: 100., __host: {isSyncingProperty: 26}};
         var skill:Dynamic = {kind: "Priest_Heal", owner: other, __uid: "healSkill"};
@@ -27,19 +27,19 @@ class CollectorHealingTest {
         var hit:Dynamic = {skill: skill, ctx: {skill: skill}, step: {index: 0, baseSkill: skill,
             inf: {effects: [{effect: 1, estimate: 250.}, {effect: 0, estimate: 9999.}]}}};
         c.healthChanged(attributes, 200, 11);
-        c.healingFX(me, hit, 11); c.healing(other, heal, 11); c.healingCapture.flush(14.1);
+        c.healingFX(me, hit, 11); DisplayFixture.heal(c, other, heal, 11); c.healingCapture.flush(14.1);
         var p = c.model.current.players["healer"];
         check(p != null && p.heal == 500, "Remote healing is attributed to the healer, not target or RPC receiver");
         check(p.hits == 0 && p.crits == 0 && p.healingSkills["Priest_Heal"].crits == 1, "Critical healing never alters damage statistics");
         check(p.healing.hits == 1 && p.healing.estimatedHits == 0, "FX and exact RPC for the same native skill/step deduplicate");
-        c.healing(other, heal, 15); c.healingCapture.flush(18.1);
+        DisplayFixture.heal(c, other, heal, 15); c.healingCapture.flush(18.1);
         check(p.heal == 1000 && p.healing.hits == 2, "A later heal retains its output even without an HP increase");
         me.health = 50.; attributes.__host.isSyncingProperty = -1;
-        c.healthChanged(attributes, 200, 19); c.healing(other, heal, 19); c.healingCapture.flush(22.1);
+        c.healthChanged(attributes, 200, 19); DisplayFixture.heal(c, other, heal, 19); c.healingCapture.flush(22.1);
         check(p.heal == 1500 && c.model.current.players["me"].heal == 0, "Predicted HP does not create a second healing entry");
-        config.enabled = false; c.healing(other, heal, 23); c.healingFX(me, hit, 23); c.healingCapture.flush(26.1);
+        config.enabled = false; DisplayFixture.heal(c, other, heal, 23); c.healingFX(me, hit, 23); c.healingCapture.flush(26.1);
         check(p.heal == 1500, "Disabled meter collects neither healing channel");
-        config.enabled = true; other.simulatingServer = true; c.healing(other, heal, 27); c.healingCapture.flush(30.1);
+        config.enabled = true; other.simulatingServer = true; DisplayFixture.heal(c, other, heal, 27); c.healingCapture.flush(30.1);
         check(p.heal == 1500, "Server simulation does not duplicate a client notification"); other.simulatingServer = false;
         check(c.model.current.players["me"].damage == 100 && c.model.current.players["me"].heal == 0,
             "Receiving a sourced heal does not inflate the recipient's output");

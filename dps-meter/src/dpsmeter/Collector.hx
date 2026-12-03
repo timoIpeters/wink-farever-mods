@@ -7,6 +7,7 @@ import dpsmeter.GameAccess as G;
 class Collector {
     public var model:CombatModel;
     public var timeline:NativeTimeline;
+    public final frames:DamageFrames;
     var config:MeterSettings;
     var hero:Dynamic;
     var layer:Dynamic;
@@ -35,6 +36,10 @@ class Collector {
     var recentProcStatuses:Map<String, Float> = [];
     public function new(config:MeterSettings, ?timeline:NativeTimeline) {
         this.config = config;
+        frames = new DamageFrames((target, hit, now) -> {
+            if (timeline != null) try timeline.damage(target, hit, now) catch (error:Dynamic) timeline.report(error);
+            try damage(target, hit, now) catch (_:Dynamic) interruptRecording();
+        });
         this.timeline = timeline;
         if (timeline != null) healingCapture.onRecorded = e -> {
             try timeline.healed(e) catch (error:Dynamic) timeline.report(error);
@@ -48,7 +53,9 @@ class Collector {
     public function update(app:Dynamic, now:Float):Void {
         var nextHero = G.field(app, "hero");
         var nextLayer = G.field(nextHero, "layer");
-        if (hero != nextHero || layer != nextLayer) {
+        var changed = hero != nextHero || layer != nextLayer;
+        frames.flush(now, changed);
+        if (changed) {
             healingCapture.flush(now, true);
             model.reset(now); hero = nextHero; layer = nextLayer;
             groupMembers = []; lastGroupSeen = -1; lastRoster = -1;
@@ -143,6 +150,7 @@ class Collector {
         coverage = new NativeEncounterCoverage();
     }
     public function targetDeath(target:Dynamic, now:Float):Void {
+        frames.flush(now, true);
         coverage.death(target);
         model.onTargetDeath(G.uid(target), now);
     }
@@ -257,6 +265,7 @@ class Collector {
         // or a summon returning to view must not become another cast.
     }
     public function combatEnter(uid:String, now:Float):Void {
+        frames.flush(now, true);
         if (uid == model.me) {
             refreshPhrixes(now);
             // Capture the current objective before a new attempt's opening
@@ -266,6 +275,7 @@ class Collector {
         model.onCombatEnter(uid, now);
     }
     public function dungeonVictory(context:Dynamic, now:Float):Void {
+        frames.flush(now, true);
         if (!config.enabled || hero == null || context == null || G.field(context, "simulatingServer") == true
             || G.field(hero, "layer") != layer || G.field(context, "layer") != layer) return;
         var activity = G.field(layer, "mainActivity");
@@ -276,6 +286,7 @@ class Collector {
         model.onDungeonVictory(now);
     }
     public function combatExit(uid:String, now:Float):Void {
+        frames.flush(now, true);
         if (uid == model.me) refreshPhrixes(now);
         else if (model.inCombat || model.current == null || !model.party.exists(uid)) return;
         // A phase/death update can arrive between roster polls and this RPC.
@@ -457,22 +468,18 @@ class Collector {
         if (model.profiles[uid].className == "") model.profiles[uid].className = inferClass(G.text(G.field(resolved.skill, "kind")));
         return {uid: uid, skill: resolved.skill};
     }
-    public function healing(receiver:Dynamic, result:Dynamic, now:Float):Void {
-        if (!config.enabled || hero == null || result == null || G.field(receiver, "simulatingServer") == true) return;
-        var rawSkill = gamecompat.HitSkill.read(result, G.field);
-        var owner = healingSource(G.call("st.skill.DamageResult", "get_source", result), rawSkill, G.text(G.field(result, "weakSource")));
-        var target = G.field(result, "target");
-        var observation = healingTrace(G.call("st.skill.DamageResult", "get_source", result), target, rawSkill, now);
+    public function healing(target:Dynamic, hit:DisplayHit, now:Float):Void {
+        if (!config.enabled || hero == null || target == null || hit.amount <= 0) return;
+        var owner = healingSource(hit.source, hit.skill, hit.sourceId);
+        var observation = healingTrace(hit.source, target, hit.skill, now, hit.skillId, hit.sourceId);
         if (owner == null && observation == null) return;
-        var amount = G.number(G.field(result, "_amount"));
-        if (amount <= 0) return;
+        var id = owner == null ? observation.skill : NativeCasts.id(owner.skill);
         var e = HealingCapture.event(now, owner == null ? observation.source : owner.uid, G.uid(target),
-            owner == null ? observation.skill : NativeCasts.id(owner.skill), amount);
-        e.critical = G.field(result, "_critical") == true;
+            id == "" ? hit.skillId : id, hit.amount);
+        e.critical = hit.critical;
         e.timeline = observation;
         e.activation = model.activation(e.source, e.skill);
-        var key = NativeHealing.key(rawSkill, G.integer(G.field(result, "stepIdx")));
-        healingCapture.heal(e, owner == null ? null : model.captureHealing(owner.uid), key, true);
+        healingCapture.heal(e, owner == null ? null : model.captureHealing(owner.uid), hit.skillId, true);
     }
     public function healingFX(target:Dynamic, hit:Dynamic, now:Float):Void {
         if (!config.enabled || hero == null || hit == null || G.field(target, "simulatingServer") == true) return;
@@ -489,51 +496,29 @@ class Collector {
         e.unknownHealing = estimate == null;
         e.timeline = observation;
         e.activation = model.activation(e.source, e.skill);
-        var key = NativeHealing.key(rawSkill, G.integer(G.field(G.field(hit, "step"), "index")));
+        var key = G.text(G.field(rawSkill, "kind"));
         healingCapture.heal(e, owner == null ? null : model.captureHealing(owner.uid), key, false);
     }
-    function healingTrace(source:Dynamic, target:Dynamic, skill:Dynamic, now:Float):Null<CombatTimeline.TimelineEvent> {
-        if (timeline != null) try return timeline.prepareHeal(source, target, skill, now)
+    function healingTrace(source:Dynamic, target:Dynamic, skill:Dynamic, now:Float, id:String = "", uid:String = ""):Null<CombatTimeline.TimelineEvent> {
+        if (timeline != null) try return timeline.prepareHeal(source, target, skill, now, id, uid)
             catch (error:Dynamic) timeline.report(error);
         return null;
     }
-    public function damage(target:Dynamic, damage:Dynamic, now:Float):Void {
-        if (!config.enabled || hero == null || damage == null) return;
-        // The uploader may resume a copied boss snapshot; settle its pending
-        // heals before copying, never mutate an already exported report.
+    public function damage(target:Dynamic, damage:DisplayHit, now:Float):Void {
+        if (!config.enabled || hero == null || damage == null || G.field(target, "simulatingServer") == true) return;
         if (model.boss == null && model.lastBoss != null && model.lastBoss.pendingHealing > 0)
             healingCapture.flush(now, true);
-        // Blocked hits retain their calculated amount even though no damage is dealt.
-        var blocker = G.text(G.field(damage, "blocker"));
-        if (blocker == "InvulnerableHit" || blocker == "DamageDodge") return;
-        var coverageHit = G.integer(G.field(damage, "effect")) != 1 && G.number(G.field(damage, "_amount")) > 0
-            ? coverage.damage(target, now, G.field(damage, "_kill") == true) : null;
-        var source:Dynamic = G.call("st.skill.DamageResult", "get_source", damage);
-        var skill = NativeCasts.origin(gamecompat.HitSkill.read(damage, G.field));
-        var uid = G.text(G.field(damage, "weakSource"));
-        if (uid == "" || uid == "0") uid = G.uid(source);
-        var summoner = G.field(source, "summonOwner");
-        var summonSkill = G.field(source, "summonSourceSkill");
-        if (summonSkill != null) {
-            // Use the exact skill that created this minion. The native resolver
-            // follows nested summons, child skills and Status.instigatorSkill.
-            // Resolve on the actual type so Status's override is preserved.
-            var origin = G.call(hl.Type.getDynamic(summonSkill).getTypeName(), "getSourceSkill", summonSkill);
-            if (G.text(G.field(origin, "kind")) != "") skill = origin;
-            // A source-skill link can arrive before summonOwner during replication.
-            if (summoner == null && origin != null)
-                summoner = G.call(hl.Type.getDynamic(origin).getTypeName(), "getSourceObject", origin);
-        }
-        if (summoner != null) {
-            // Ownership is independent of whether a minion inherits its owner's
-            // combat stats. Follow every summonOwner even for nested summons.
-            while (summoner != null) {
-                source = summoner;
-                summoner = G.field(source, "summonOwner");
-            }
-            source = G.call("ent.GameObject", "resolveProxy", source);
-            uid = G.uid(source);
-        }
+        if (damage.blocker == "InvulnerableHit" || damage.blocker == "DamageDodge") return;
+        // The old kill bit distinguished a delayed first-bar hit. The new client
+        // instead exposes the one-HP surrender state until the second bar fills.
+        var surrender = model.current == null && model.trackingPhrixes(G.uid(target))
+            && G.integer(G.field(target, "phase")) == 2 && G.number(G.call("ent.Unit", "get_health", target), -1) == 1;
+        var coverageHit = damage.amount > 0 ? coverage.damage(target, now, surrender) : null;
+        if (surrender) return;
+        var owner = NativeHealing.owner(damage.source, damage.skill);
+        var source = owner.source;
+        var uid = G.uid(source);
+        if (uid == "" || uid == "0") uid = damage.sourceId;
         var info = profile(source);
         if (info == null && !model.profiles.exists(uid)) return;
         if (G.field(layer, "isRift") == true) {
@@ -544,7 +529,8 @@ class Collector {
             // A newly arrived player's hit can precede the next roster refresh.
             if (G.field(source, "layer") == layer) model.party[uid] = true;
         }
-        var skillId = NativeCasts.id(skill);
+        var skillId = NativeCasts.id(NativeCasts.origin(owner.skill));
+        if (skillId == "") skillId = damage.skillId == "" ? "Unknown damage" : damage.skillId;
         // Remote heroes may not have populated equipment caches. As in the
         // original meter, an observed class skill can fill in their class.
         var attributed = model.profiles[uid];
@@ -554,7 +540,7 @@ class Collector {
         if (kind == "") kind = G.text(G.field(inf, "id"));
         var bossFlags = G.integer(G.field(inf, "flags"));
         if (kind == "Phrixes" && G.field(target, "summonOwner") == null && G.field(layer, "isRift") != true
-            && G.integer(G.field(damage, "effect")) != 1 && G.number(G.field(damage, "_amount")) > 0
+            && damage.amount > 0
             && (uid == model.me || model.party.exists(uid))) {
             phrixes = target;
             refreshPhrixes(now, true);
@@ -565,17 +551,9 @@ class Collector {
             try bossName = G.text(G.call("ent.Unit", "getName", target)) catch (_:Dynamic) {}
             if (bossName == "") bossName = kind;
         }
-        var affinity = G.text(G.field(damage, "affinity"));
-        // Raw is an explicit affinity, independent of the physical/magic getters.
-        var damageType = DamageBreakdown.classify(null, null, affinity);
-        var effect = G.integer(G.field(damage, "effect"));
-        if (effect != 1 && damageType != "raw") try {
-            damageType = DamageBreakdown.classify(G.call("st.skill.DamageResult", "get_isPhysical", damage),
-                G.call("st.skill.DamageResult", "get_isMagic", damage));
-        } catch (_:Dynamic) {} // Keep counting the hit if classification is unavailable.
-        model.record({time: now, source: uid, amount: G.number(G.field(damage, "_amount")),
-            critical: G.field(damage, "_critical") == true, kill: G.field(damage, "_kill") == true,
-            effect: effect, skill: skillId, damageType: damageType, affinity: affinity,
+        model.record({time: now, source: uid, amount: damage.amount,
+            critical: damage.critical, kill: false, effect: 0, skill: skillId,
+            damageType: damage.damageType, affinity: damage.affinity,
             activation: model.activation(uid, skillId),
             coverage: coverageHit != null && (uid == model.me || model.party.exists(uid)) ? coverageHit.attempt.record(coverageHit) : null,
             target: G.uid(target), bossKind: kind, bossName: bossName, bossFlags: bossFlags,

@@ -16,7 +16,7 @@ class SummonCastsTest {
         var target:Dynamic = {__uid:"boss", kind:"Boss", inf:{flags:16}};
         var bee = (id:String, owner:Dynamic, skill:Dynamic) -> ({__uid:id, summonOwner:owner, summonSourceSkill:skill}:Dynamic);
         var attack = (unit:Dynamic) -> ({__type:"st.skill.Skill", owner:unit, kind:"BeeAttack"}:Dynamic);
-        var hit = (unit:Dynamic, skill:Dynamic, time:Float) -> c.damage(target,
+        var hit = (unit:Dynamic, skill:Dynamic, time:Float) -> DisplayFixture.damage(c, target,
             {source:unit, skill:skill, _amount:100., effect:0}, time);
         var first = bee("bee-1", me, passive);
         c.skillUse(passive, null); c.summonCreated(first); c.summonCreated(first);

@@ -55,20 +55,20 @@ class NativeTimelineTest {
         quick.simulatingServer = true; recorder.use(hero, quick); quick.simulatingServer = false;
         check(rows("proc_used").length == 2, "A simulated server skill start cannot duplicate use");
         var hit:Dynamic = {source:hero, target:boss, skill:skill, _amount:100., _critical:true, _hitCount:1, magical:true};
-        recorder.damage(boss, hit, now + 1); recorder.damage(boss, hit, now + 1);
+        recorder.damage(boss, DisplayFixture.hit(hit), now + 1); recorder.damage(boss, DisplayFixture.hit(hit), now + 1);
         check(rows("damage").length == 2, "Distinct equal-valued native notifications are not heuristically merged");
-        boss.simulatingServer = true; recorder.damage(boss, hit, now + 1); boss.simulatingServer = false;
+        boss.simulatingServer = true; recorder.damage(boss, DisplayFixture.hit(hit), now + 1); boss.simulatingServer = false;
         check(rows("damage").length == 2, "Server simulation is excluded from client observations");
-        hit.blocker = "DamageDodge"; recorder.damage(boss, hit, now + 2); hit.blocker = null;
+        hit.blocker = "DamageDodge"; recorder.damage(boss, DisplayFixture.hit(hit), now + 2); hit.blocker = null;
         check(rows("avoided")[0].amount == 0, "An avoided hit does not count its calculated damage as inflicted");
         var dot:Dynamic = {__uid:"dot", __type:"st.skill.Status", kind:"GapingWoundTick", owner:boss, instigator:hero, origin:skill,
             stacks:1, duration:20., shieldAmount:0.};
-        hit.source = null; hit.skill = dot; recorder.damage(boss, hit, now + 2);
+        hit.source = null; hit.skill = dot; recorder.damage(boss, DisplayFixture.hit(hit), now + 2);
         check(rows("damage")[2].skill == "GapingWoundTick" && rows("damage")[2].origin == "AimedShot",
             "DoT ticks preserve both effect and origin identity");
-        hit.source = boss; hit.target = hero; hit.skill = skill; recorder.damage(hero, hit, now + 3);
+        hit.source = boss; hit.target = hero; hit.skill = skill; recorder.damage(hero, DisplayFixture.hit(hit), now + 3);
         check(rows("damage")[3].source == "boss" && rows("damage")[3].target == "me", "Incoming attacks retain their attacker");
-        hit.source = ally; hit.target = boss; recorder.damage(boss, hit, now + 3);
+        hit.source = ally; hit.target = boss; recorder.damage(boss, DisplayFixture.hit(hit), now + 3);
         check(rows("damage").length == 4, "Unrelated other-player combat is excluded");
         var attr:Dynamic = {unit:hero, health:900., __host:{isSyncingProperty:26}};
         recorder.health(attr, 950); check(rows("health_loss").length == 0, "Passive health regeneration creates no healing timeline row");

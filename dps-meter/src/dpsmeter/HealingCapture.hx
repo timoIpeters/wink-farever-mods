@@ -42,18 +42,27 @@ class HealingCapture {
         var t = target(e.target, e.time);
         // Pair only complementary notifications, one-to-one. Repeated ticks,
         // self-heals and equal-sized casts remain separate healing events.
-        for (h in t.heals) if (h.event.source == e.source && h.key == key
+        for (h in t.heals) if (h.event.source == e.source && (h.key == key || h.key == "" || key == "")
             && Math.abs(h.time - e.time) <= WINDOW && (exact ? !h.exact : !h.fx)) {
-            if (exact) {
-                // Keep first observation order even when the authoritative amount arrives later.
-                if (e.timeline != null && h.event.timeline != null) {
-                    e.timeline.seq = h.event.timeline.seq; e.timeline.time = h.event.timeline.time;
-                }
-                h.event = e; h.exact = true; h.resultTime = e.time;
+            var authoritative = exact ? e : h.event;
+            var visual = exact ? h.event : e;
+            // Only the FX carries the live ability, including item/origin. Keep
+            // the exact amount/crit and the first observation's sequence/time.
+            if (visual.skill != "") {
+                authoritative.skill = visual.skill; authoritative.activation = visual.activation;
             }
+            if (visual.timeline != null) {
+                if (h.event.timeline != null && visual.timeline != h.event.timeline) {
+                    visual.timeline.seq = h.event.timeline.seq; visual.timeline.time = h.event.timeline.time;
+                }
+                authoritative.timeline = visual.timeline;
+            }
+            h.event = authoritative;
+            if (exact) { h.exact = true; h.resultTime = e.time; }
             else h.fx = true;
             h.lastTime = Math.max(h.lastTime, e.time);
-            if (scope != null) scope.finish();
+            if (h.scope == null) h.scope = scope;
+            else if (scope != null) scope.finish();
             return;
         }
         t.heals.push({event: e, scope: scope, key: key, exact: exact, fx: !exact,

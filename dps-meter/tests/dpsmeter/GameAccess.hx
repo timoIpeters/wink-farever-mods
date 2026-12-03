@@ -64,9 +64,7 @@ class GameAccess {
         case "st.skill.SkillArea.get_stepKind": field(object, "stepKind");
         case "st.skill.BaseSkill.getDurationLeft": field(object, "duration");
         case "st.skill.BaseSkill.checkAlignment": field(args[0], "aligned") != false;
-        case "st.skill.DamageResult.get_source": field(object, "source");
-        case "st.skill.DamageResult.get_isPhysical": field(object, "physical") == true;
-        case "st.skill.DamageResult.get_isMagic": field(object, "magical") == true;
+        case "st.skill.DamageInfo.get_affinity": field(object, "affinity");
         case "h2d.Object.getScene": field(object, "scene");
         case "h2d.Object.drawTo":
             var draw:Dynamic->Void = globals["drawSnapshot"];
@@ -89,6 +87,9 @@ class GameAccess {
         default: throw "Unexpected native metadata call: " + type + "." + name;
     };
     public static function staticCall(type:String, name:String, args:Array<Dynamic>):Dynamic return switch (type + "." + name) {
+        case "hxbit._Weak.Weak_Impl_.resolve": globals["weak:" + Std.string(args[0])];
+        case "HSkill.isMagic": args[0] == "Fire";
+        case "HSkill.isPhysical": args[0] == "Slash";
         case "GameApp.get": globals["GameApp"];
         case "HSkill.getStepEffectVal":
             if (args[0].effect != 1) throw "Must not evaluate a damage effect / RNG";

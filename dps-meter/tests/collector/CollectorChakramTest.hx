@@ -25,12 +25,12 @@ class CollectorChakramTest {
             _amount: 100., _critical: false, _kill: false, effect: 0, physical: true, magical: false};
         // Exercise the real Collector.damage/refreshPhrixes path, not only the
         // combat model: isAtDeathDoor must throw here just as it does in-game.
-        collector.damage(target, damage, 10);
+        DisplayFixture.damage(collector, target, damage, 10);
         var intro = model.displayedFight();
         check(intro != null && intro.closed == 0 && intro.players["me"].damage == 100,
             "Phase-one damage reaches the live chart without server-only calls");
         collector.refreshPhrixes(11);
-        damage._amount = 50.; collector.damage(target, damage, 11);
+        damage._amount = 50.; DisplayFixture.damage(collector, target, damage, 11);
         check(model.displayedFight() == intro && intro.players["me"].damage == 150,
             "Repeated hits and roster refreshes preserve the opening chart");
         check(model.current == null && model.boss == null && model.history.length == 0 && model.completed.length == 0,
@@ -43,7 +43,7 @@ class CollectorChakramTest {
         collector.refreshPhrixes(15);
         check(model.displayedFight() == null, "Surrender clears the temporary chart");
         collector.combatEnter("me", 16);
-        damage._amount = 25.; collector.damage(target, damage, 16);
+        damage._amount = 25.; DisplayFixture.damage(collector, target, damage, 16);
         check(model.current != null && model.current.start == 16 && model.current.players["me"].damage == 25,
             "Post-surrender combat starts with fresh damage and timing");
         check(model.history.length == 0 && model.completed.length == 0,

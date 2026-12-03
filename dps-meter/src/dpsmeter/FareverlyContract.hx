@@ -10,8 +10,13 @@ class FareverlyContract {
     };
     public static function completeRecording(record:Dynamic):Bool return record != null
         && Std.isOfType(record.recordingComplete, Bool) && record.recordingComplete == true;
+    // Development captures from the owner-scoped December display RPC stay
+    // local while solo and party coverage is being compared in-game. Check
+    // the recorded build so subsequent retries cannot publish a test capture.
+    static function compatibilityTest(record:Dynamic):Bool return record.gameVersion == "0.4.0.34420"
+        && Std.isOfType(record.dpsMeterVersion, String) && StringTools.startsWith(record.dpsMeterVersion, "dev");
     public static function candidate(record:Dynamic):Bool return completeRecording(record)
-        && GameBranch.recordMayUpload(record) && record.outcome == "Victory"
+        && !compatibilityTest(record) && GameBranch.recordMayUpload(record) && record.outcome == "Victory"
         && record.targetDummy != true && record.kind != "rift-recap" && Std.isOfType(record.id, String) && record.id != ""
         && Std.isOfType(record.bossKind, String) && StringTools.trim(record.bossKind) != ""
         && ["Classic Dungeons", "Boss Dungeons", "World Bosses"].indexOf(record.category) >= 0;
@@ -20,6 +25,7 @@ class FareverlyContract {
         try {
             if (!completeRecording(record))
                 throw "The encounter was not recorded from an observed start; kept locally only.";
+            if (compatibilityTest(record)) throw "December compatibility test recording; kept locally only.";
             if (!candidate(record)) throw "Only completed boss victories qualify.";
             if (record.version != 1 || record.categoryVersion != 2) throw "Unsupported fight/category version.";
             text(record.id, "id", 128);

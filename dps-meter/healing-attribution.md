@@ -1,15 +1,15 @@
 # Healing attribution investigation
 
-Checked against the supplied live `hlboot(20261007-191837).dat` on 2026-10-10.
+Updated for the supplied December 3 client (0.4.0.34420).
 The observations below come from the current client bytecode, not assumptions
 based on another meter's UI. The implementation is independent of Farever Book.
 
 | Evidence | What it establishes | Limitation |
 | --- | --- | --- |
-| `ent.Unit.rpcDisplayHeal__impl` / `DamageResult` | Caster, skill, recipient, calculated output, critical flag | `rpcDisplayHeal` checks `State.networkAllow` with mode 2, ultimately restricting delivery to the receiver unit's owning player. The receiver can be the caster: the healed unit is `DamageResult.target`. |
+| `ent.Unit.rpcDisplayHeal__impl` / `DamageInfo` | Caster ID, calculated output, critical flag; the separate weak target identifies the recipient | The display RPC uses owner-scoped routing. Its unit receiver need not be the recipient. The serializer does not send the live skill, its ID or step. |
 | `ent.Unit.playHitHealFX` / `HitData` | Visible healing event, target, skill and instigator | Client `amount` and critical state are not authoritative final results. FX can be absent outside client visibility. |
 | `ScriptHitData.get_source/get_instigator` | Status's original `instigator`, otherwise skill owner; resolves proxies | The status owner is often the recipient and must not be credited as its caster. |
-| `Status.instigator`, `Status.instigatorSkill` | Original caster/skill links are replicated | Links may be absent while replication is incomplete. Keep the observed status ability when present. |
+| `Status.getSourceObject()`, `Status.instigatorSkill` | Original caster/skill links are replicated | Links may be absent while replication is incomplete. Keep the observed status ability when present. |
 | `summonOwner`, `summonSourceSkill`, virtual `getSourceSkill/getSourceObject` | Healing minion's owning player and originating ability | Native virtual overrides must be preserved. Ownership traversal is bounded. |
 | `HSkill.getStepEffectVal` | Client-side base healing with rank/scaling, dynamic values, applicable stacks and distribution over ticks | Not the final server `evalHeal`, critical roll, or all applied modifiers. Used only for healing effects: `getEffectRange` returns zero for Heal, avoiding the damage path's RNG. |
 | Authoritative `UnitAttributes.set_health` | Replicated HP gain/loss | No cause, caster, spell, event ID or overheal. Several effects and damage can share an update. |
@@ -19,7 +19,8 @@ based on another meter's UI. The implementation is independent of Farever Book.
 ## Collection rules
 
 1. Take exact results when delivered. Pair one FX with one result by caster,
-   recipient, native skill identity and step within the 120 ms correlation window.
+   recipient and the 120 ms correlation window; compare skill IDs when both are available.
+   For overlapping heals from one caster on the same recipient, the packet has no shared event ID; the per-skill split may be ambiguous.
    Equal-sized repeated casts/ticks are not deduplicated against one another.
 2. Capture the meter-owned fight destinations when evidence arrives. Delay
    archiving until its pending evidence settles; do not resolve against the current

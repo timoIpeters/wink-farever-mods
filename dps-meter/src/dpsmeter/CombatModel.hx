@@ -16,7 +16,7 @@ typedef DamageEvent = {
     target:String, bossKind:String, bossFlags:Int, bossLevel:Int, bossFoeId:Int, ?bossName:String, ?summoned:Bool,
     ?damageType:String, ?affinity:String, ?targetDummy:Bool,
     ?coverage:EncounterCoverage.CoverageEvidence,
-    ?activation:Int,
+    ?activation:Int, ?targetDied:Bool,
     ?estimatedHealing:Bool, ?unknownHealing:Bool, ?unknownHealingCrit:Bool, ?unattributedHealing:Bool,
     ?timeline:CombatTimeline.TimelineEvent
 };
@@ -219,7 +219,7 @@ class Fight {
         if (e.effect == 1) healingReceived.add(e);
         if (e.effect != 1 && e.targetDummy == true) targetDummy = true;
         if (e.effect != 1 && e.target != "") targets[e.target] = true;
-        if (e.effect != 1 && e.kill && e.target != "") killedTargets[e.target] = true;
+        if (e.effect != 1 && (e.kill || e.targetDied == true) && e.target != "") killedTargets[e.target] = true;
         last = e.time;
     }
     public function recordCast(info:PlayerInfo, skill:String, serial:Int):Void {
@@ -362,6 +362,9 @@ class CombatModel {
     public var activityId:String = "";
     public var activityCategory:String = "Other";
     public var dungeonBoss(default, null):Null<DungeonBossInfo>;
+    // The December damage RPC has no killer. Keep short-lived death evidence
+    // separately so packet order cannot credit a player with someone else's kill.
+    var recentDeaths:Map<String, Float> = [];
     var lastKillSource:String = "";
     var lastKillAmount:Float = -1;
     var lastKillTarget:String = "";
@@ -397,7 +400,7 @@ class CombatModel {
         drainHistory(now, true);
         rift = null;
         profiles = []; party = []; me = ""; current = null; lastCombat = null;
-        activations = [];
+        activations = []; recentDeaths = [];
         session = new Fight(now, gameVersion, gameBranch); boss = null; lastBoss = null;
         lastKillSource = ""; lastKillAmount = -1; difficulty = -1; activityId = "";
         activityCategory = "Other";
@@ -408,6 +411,7 @@ class CombatModel {
         // Completed reports and recaps remain queued across character/zone changes.
     }
     public function update(now:Float, localInCombat:Bool, partyInCombat:Bool = false):Void {
+        for (uid => at in recentDeaths) if (now - at > ENTRY_DAMAGE_SECONDS) recentDeaths.remove(uid);
         // Poll the local hero as a backup for native entry/exit callbacks.
         // A native exit runs before the game's flag is stored. A stale true
         // must not undo that exit; first observe false, or a new native entry.
@@ -482,7 +486,8 @@ class CombatModel {
         if (current != null) finishCurrent(now);
     }
     function hasLocalKill(fight:Null<Fight>):Bool {
-        return fight != null && fight.players.exists(me) && fight.players[me].kills > 0;
+        return fight != null && fight.players.exists(me) && (fight.players[me].kills > 0
+            || (fight.players[me].damage > 0 && fight.killedTargets.iterator().hasNext()));
     }
     public function enableRift():Void {
         if (rift != null) return;
@@ -595,13 +600,16 @@ class CombatModel {
     public function onTargetDeath(uid:String, now:Float):Void {
         // The native death RPC also covers a final blow from someone outside
         // the party. Rift outcomes still come solely from their objectives.
-        if (rift != null || uid == "" || uid == "0") return;
+        if (uid == "" || uid == "0") return;
+        recentDeaths[uid] = now;
+        if (rift != null) return;
         for (fight in [current, pendingFight, lastCombat]) if (fight != null && fight.targets.exists(uid)
-            && (fight.closed == 0 || (now >= fight.closed && now - fight.closed <= ENTRY_DAMAGE_SECONDS)))
-        {
+            && (fight.closed == 0 || (now >= fight.closed && now - fight.closed <= ENTRY_DAMAGE_SECONDS))) {
             fight.killedTargets[uid] = true;
-            if (fight.bossKind == "Cleodora" && fight.victoryKind != "Queenslayer"
-                && fight.victoryUid == uid) fight.defeated = true;
+            if (fight.bossKind == "Cleodora" && fight.victoryUid == uid
+                && (fight.victoryKind != "Queenslayer" || (fight.victoryTargetEngaged && fight.victoryNotifiedAt >= 0
+                    && now >= fight.victoryNotifiedAt && now - fight.victoryNotifiedAt <= ENTRY_DAMAGE_SECONDS)))
+                fight.defeated = true;
         }
     }
     /** The server's victory banner can arrive before KillBossAlt replication,
@@ -718,7 +726,7 @@ class CombatModel {
             if (e.effect != 1 && e.bossKind == fight.victoryKind && e.summoned != true) {
                 fight.victoryUid = e.target;
                 fight.victoryTargetEngaged = true;
-                if (fight.victoryKind == "Queenslayer" && e.kill && fight.victoryNotifiedAt >= 0
+                if (fight.victoryKind == "Queenslayer" && (e.kill || e.targetDied == true) && fight.victoryNotifiedAt >= 0
                     && e.time >= fight.victoryNotifiedAt && e.time - fight.victoryNotifiedAt <= ENTRY_DAMAGE_SECONDS)
                     fight.defeated = true;
             }
@@ -759,6 +767,9 @@ class CombatModel {
     }
     public function record(e:DamageEvent):Void {
         if (!Math.isFinite(e.amount) || e.amount <= 0 || e.source == "" || e.source == "0") return;
+        var death = recentDeaths.get(e.target);
+        var finishing = e.kill || (death != null && e.time >= death && e.time - death <= ENTRY_DAMAGE_SECONDS);
+        if (finishing && !e.kill) { e = Reflect.copy(e); e.targetDied = true; }
         if (e.kill) {
             // Equal lethal hits against different mobs (or in a later fight)
             // are distinct events, not duplicate notifications of one kill.
@@ -794,7 +805,7 @@ class CombatModel {
                 lastCombat = rift.last;
                 return;
             }
-            if (current == null && e.kill && heroicPhrixesFight(lastCombat) && lastCombat.activityId == activityId
+            if (current == null && (finishing || lastCombat != null && lastCombat.defeated) && heroicPhrixesFight(lastCombat) && lastCombat.activityId == activityId
                 && (e.bossKind == "Phrixes_NightGodGate" || e.bossKind == "Phrixes_NightGod")
                 && e.time >= lastCombat.closed && e.time - lastCombat.closed <= ENTRY_DAMAGE_SECONDS) {
                 // The objective can replicate before the last gate's damage
@@ -806,7 +817,7 @@ class CombatModel {
                 if (current != null) addToFight(current, e, info);
             } else if (e.effect != 1) {
                 expirePendingFight(e.time);
-                if (e.kill && lastCombat != null && e.target != "" && (lastCombat.targets.exists(e.target)
+                if (lastCombat != null && e.target != "" && ((finishing && lastCombat.targets.exists(e.target))
                     || (lastCombat.bossKind == "Cleodora" && lastCombat.victoryKind == "Queenslayer"
                         && e.bossKind == "Queenslayer" && e.summoned != true && lastCombat.victoryNotifiedAt >= 0
                         && e.time >= lastCombat.victoryNotifiedAt && e.time - lastCombat.victoryNotifiedAt <= ENTRY_DAMAGE_SECONDS))
@@ -828,7 +839,7 @@ class CombatModel {
         // Heroic is archived as one objective-owned encounter. Do not produce
         // a separate legacy boss report for Chakram, NightGod, or the gates.
         if (heroicPhrixes()) return;
-        if (e.kill && e.target == phrixesUid) endPhrixes(e.time, true);
+        if (finishing && phrixesPhase > 2 && e.target == phrixesUid) endPhrixes(e.time, true);
         // Match the DLL's target.inf.flags mask, including world/elite bosses.
         var bossHit = e.effect != 1 && e.targetDummy != true && (e.bossFlags & 0x38) != 0;
         if (bossHit && member && (boss == null || (boss.bossKind != e.bossKind && e.time - boss.last > 15))) {

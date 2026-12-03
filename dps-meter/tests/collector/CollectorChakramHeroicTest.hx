@@ -42,7 +42,7 @@ class CollectorChakramHeroicTest {
             primary:primary, finalGoal:finalGoal, chakram:chakram, night:night, gate:gate, damage:damage};
     }
     static function hit(f:ChakramFixture, target:Dynamic, time:Float, amount:Float = 100, kill:Bool = false):Void {
-        f.damage._amount = amount; f.damage._kill = kill; f.collector.damage(target, f.damage, time);
+        f.damage._amount = amount; f.damage._kill = kill; DisplayFixture.damage(f.collector, target, f.damage, time);
     }
     static function start(f:ChakramFixture):Fight {
         f.ctx.dungeonState = "BossPhase"; f.hero.isInCombat = true; f.chakram.isInCombat = true;
@@ -130,7 +130,9 @@ class CollectorChakramHeroicTest {
             // The phase can replicate before the first bar's lethal damage RPC.
             // CombatModel deliberately excludes that hit from the ranked clock.
             if (!knownSource) { f.damage.source = null; f.damage.weakSource = ""; }
-            hit(f, f.chakram, 20.1, 500, true);
+            f.chakram.health = 1;
+            hit(f, f.chakram, 20.1, 500);
+            f.chakram.health = 1000;
             f.damage.source = f.hero; f.damage.weakSource = "me";
             check(f.model.current == null, "Late surrender damage does not start the ranked fight");
             hit(f, f.chakram, 21);

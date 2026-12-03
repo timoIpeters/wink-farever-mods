@@ -24,9 +24,6 @@ class NativeHealing {
         if (source != null) source = G.call("ent.GameObject", "resolveProxy", source);
         return {source: source, skill: skill};
     }
-    public static function key(skill:Dynamic, step:Int):String {
-        return G.text(G.field(skill, "kind")) + "/" + G.uid(skill) + "/" + step;
-    }
     public static function estimate(hit:Dynamic, target:Dynamic):Null<Float> {
         var step = G.field(hit, "step"), skill = G.field(step, "baseSkill");
         if (step == null || G.field(hit, "ctx") == null || skill == null) return null;

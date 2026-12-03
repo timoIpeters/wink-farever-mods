@@ -164,18 +164,18 @@ class EncounterCoverageTest {
         var app:Dynamic = {hero:hero}, c = new Collector(MeterConfig.defaults());
         var hit:Dynamic = {source:hero, weakSource:"me", skill:{kind:"Rogue_Attack"}, _amount:10., effect:0, physical:true};
         c.update(app, 1); map.mainActivity.globalCtx.dungeonState = "BossStart";
-        hero.isInCombat = true; boss.isInCombat = true; c.combatEnter("me", 2); c.damage(boss, hit, 2);
+        hero.isInCombat = true; boss.isInCombat = true; c.combatEnter("me", 2); DisplayFixture.damage(c, boss, hit, 2);
         check(c.model.current.recordingComplete, "Real collector marks a fresh pull complete");
-        c.update({hero:null}, 3); c.update(app, 4); c.damage(boss, hit, 5);
+        c.update({hero:null}, 3); c.update(app, 4); DisplayFixture.damage(c, boss, hit, 5);
         check(c.model.current != null && !c.model.current.recordingComplete, "Logout/login resets display but cannot qualify the resumed fight");
-        map.mainActivity.globalCtx.dungeonState = "BossPhase"; c.update(app, 6); c.damage(boss, hit, 7);
+        map.mainActivity.globalCtx.dungeonState = "BossPhase"; c.update(app, 6); DisplayFixture.damage(c, boss, hit, 7);
         check(!c.model.current.recordingComplete, "Collector keeps reconnect restriction through phase changes");
-        c.interruptRecording(); c.damage(boss, hit, 8);
+        c.interruptRecording(); DisplayFixture.damage(c, boss, hit, 8);
         check(!c.model.current.recordingComplete, "Disabling/re-enabling capture cannot restore eligibility");
         hero.isInCombat = false; boss.isInCombat = false;
         map.mainActivity.globalCtx.dungeonState = "BossLoose"; c.update(app, 9); c.update(app, 10);
         map.mainActivity.globalCtx.dungeonState = "BossStart";
-        hero.isInCombat = true; boss.isInCombat = true; c.combatEnter("me", 11); c.damage(boss, hit, 11);
+        hero.isInCombat = true; boss.isInCombat = true; c.combatEnter("me", 11); DisplayFixture.damage(c, boss, hit, 11);
         check(c.model.current.recordingComplete, "Collector permits a fresh attempt after a confirmed wipe");
     }
 }

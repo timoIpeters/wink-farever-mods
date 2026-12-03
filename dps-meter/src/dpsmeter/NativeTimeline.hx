@@ -83,12 +83,13 @@ class NativeTimeline {
         if (names.keys().hasNext() && Lambda.count(names) > 1024) names = [];
         names[id] = value; return value;
     }
-    public function hit(kind:String, source:Dynamic, target:Dynamic, skill:Dynamic):Null<TimelineEvent> {
+    public function hit(kind:String, source:Dynamic, target:Dynamic, skill:Dynamic, id:String = "", fallbackSource:String = ""):Null<TimelineEvent> {
         if (!enabled()) return null;
         var owner = NativeHealing.owner(source, skill);
         var sourceId = G.uid(owner.source), targetId = G.uid(target);
+        if (sourceId == "") sourceId = fallbackSource;
         if (sourceId != me && targetId != me) return null;
-        var e = CombatTimeline.event(kind, sourceId, targetId, G.text(G.field(skill, "kind")));
+        var e = CombatTimeline.event(kind, sourceId, targetId, G.text(G.field(skill, "kind"), id));
         e.sourceName = name(owner.source); e.targetName = name(target);
         var targetKind = G.text(G.field(target, "kind"));
         if (targetKind != "") e.targetKind = targetKind;
@@ -105,26 +106,21 @@ class NativeTimeline {
         }
         return e;
     }
-    public function damage(receiver:Dynamic, result:Dynamic, now:Float):Void {
-        if (!enabled() || result == null || G.field(receiver, "simulatingServer") == true) return;
-        var e = hit("damage", G.call("st.skill.DamageResult", "get_source", result),
-            G.field(result, "target"), gamecompat.HitSkill.read(result, G.field));
+    public function damage(receiver:Dynamic, hitData:DisplayHit, now:Float):Void {
+        if (!enabled() || G.field(receiver, "simulatingServer") == true) return;
+        var e = hit("damage", hitData.source, receiver, hitData.skill, hitData.skillId, hitData.sourceId);
         if (e == null) return;
-        var blocker = G.text(G.field(result, "blocker"));
+        var blocker = hitData.blocker;
         var avoided = blocker == "DamageDodge" || blocker == "InvulnerableHit";
         e.kind = avoided ? "avoided" : "damage";
-        e.outcome = blocker != "" ? blocker : G.number(G.field(result, "_block")) > 0 ? "Blocked" : "Hit";
-        e.amount = avoided ? 0 : G.number(G.field(result, "_amount"));
-        e.critical = G.field(result, "_critical") == true;
-        e.lethal = G.field(result, "_kill") == true;
-        e.hits = G.integer(G.field(result, "_hitCount"), 1);
-        e.damageType = DamageBreakdown.classify(null, null, G.text(G.field(result, "affinity")));
-        if (e.damageType != "raw") e.damageType = DamageBreakdown.classify(
-            G.call("st.skill.DamageResult", "get_isPhysical", result), G.call("st.skill.DamageResult", "get_isMagic", result));
+        e.outcome = blocker != "" ? blocker : "Hit";
+        e.amount = avoided ? 0 : hitData.amount;
+        e.critical = hitData.critical;
+        e.damageType = hitData.damageType;
         emit(e, now);
     }
-    public function prepareHeal(source:Dynamic, target:Dynamic, skill:Dynamic, now:Float):Null<TimelineEvent> {
-        var e = hit("heal", source, target, skill);
+    public function prepareHeal(source:Dynamic, target:Dynamic, skill:Dynamic, now:Float, id:String = "", uid:String = ""):Null<TimelineEvent> {
+        var e = hit("heal", source, target, skill, id, uid);
         if (e != null) { var order = journal.reserve(now); e.seq = order.seq; e.time = order.time; }
         return e;
     }
@@ -246,7 +242,7 @@ class NativeTimeline {
         if (Math.floor(value) > Math.floor(before)) consumedProcs.remove(G.text(G.field(skill, "kind")));
     }
     function statusRow(status:Dynamic, kind:String):Null<TimelineEvent> {
-        var e = hit(kind, G.field(status, "instigator"), G.field(status, "owner"), status);
+        var e = hit(kind, G.call("st.skill.Status", "getSourceObject", status), G.field(status, "owner"), status);
         if (e != null) {
             if (!statusInfo.exists(e.skill)) {
                 var info = NativeCombatMetadata.statusMetadata(e.skill);
