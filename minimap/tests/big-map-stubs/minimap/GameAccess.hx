@@ -344,7 +344,10 @@ class GameAccess {
         if (type == "st.player.Progress" && name == "getNpcProgressState") return o.questState;
         if (type == "ent.GameObject" && name == "isDead") return false;
         if (type == "ent.Foe" && name == "isEnemyWith") return true;
-        if (type == "ent.Hero" && name == "isSameGroup") return args[0].party == true;
+        if (type == "ent.Hero" && name == "isSameGroup") {
+            if (args.length != 2 || args[1] != null) throw "Native group lookup requires the optional Bool reference slot";
+            return args[0].party == true;
+        }
         if (type == "st.FriendList" && name == "isFriend") return (cast o.friends:Array<String>).indexOf(args[0]) >= 0;
         if (type == "st.player.Collection" && name == "hasPet") return o.owned == args[0];
         if (name == "getName") return o.name;

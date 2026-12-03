@@ -14,8 +14,9 @@ class PlayerMarkersTest {
         var members:Array<Dynamic> = [];
         G.nativeCall = function(type, name, object, args):Dynamic {
             if (type == "ent.Hero" && name == "isSameGroup") {
-                if (object != hero || args.length != 1) throw "Incorrect native group lookup";
-                return members.indexOf(args[0]) >= 0 ? true : null;
+                if (object != hero || args.length != 2 || args[1] != null)
+                    throw "Native group lookup requires the optional Bool reference slot";
+                return members.indexOf(args[0]) >= 0;
             }
             if (type == "st.FriendList" && name == "isFriend") {
                 if (object != hero.player.friendList || args.length != 1) throw "Incorrect native friend lookup";
@@ -24,7 +25,7 @@ class PlayerMarkersTest {
             }
             throw "Unexpected native call: " + type + "." + name;
         };
-        eq(PlayerMarkers.isPartyMember(hero, other), false, "No party handles the native null result");
+        eq(PlayerMarkers.isPartyMember(hero, other), false, "No party handles the native false result");
         eq(PlayerMarkers.isFriend(hero, other), true, "Friend uses account UID");
         other.name = "Friend's other character";
         eq(PlayerMarkers.isFriend(hero, other), true, "Character name does not affect friendship");

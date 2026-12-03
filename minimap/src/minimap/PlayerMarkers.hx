@@ -6,7 +6,9 @@ import minimap.GameAccess as G;
 class PlayerMarkers {
     public static function isPartyMember(hero:Dynamic, other:Dynamic):Bool {
         if (hero == null || other == null || hero == other || G.field(hero, "player") == null) return false;
-        return G.call("ent.Hero", "isSameGroup", hero, [other]) == true;
+        // The December client adds an optional native Bool reference. Null
+        // selects the game's default party-only check without boxing a Bool.
+        return G.call("ent.Hero", "isSameGroup", hero, [other, null]) == true;
     }
 
     public static function isFriend(hero:Dynamic, other:Dynamic):Bool {
