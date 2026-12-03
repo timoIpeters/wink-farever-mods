@@ -1,6 +1,6 @@
 {
-  "project": "more-settings",
-  "version": "1.23.2",
+  "project": "fix-target-lock",
+  "version": "1.4.8",
   "commit": "13f7753ada0f8f77899143fd9404e85f1ad77e0d",
   "notes": "Obral Ascent compatibility update",
   "dry_run": false
