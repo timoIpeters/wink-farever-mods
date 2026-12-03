@@ -484,6 +484,18 @@ class BigMapTest {
         var oldRoot = view.root;
         var oldViewport = view.markerViewport;
         var oldFontSource = view.bonusDungeon.fontSource;
+        var oldBar = view.filterBar;
+        G.failMarkerSample = true;
+        view.markers.nextRefresh = 0; view.update(window, c);
+        eq(view.markerFallback, true, 'A failed sample falls back to native markers');
+        eq(view.root, oldRoot, 'Marker failure keeps the enhanced window attached');
+        eq(view.filterBar, oldBar, 'Filters stay mounted and usable during marker retry');
+        eq(own.content.alpha, 0.9, 'Native artwork restored while custom markers are missing');
+        eq(view.priorityViewport.visible, false, 'No duplicate cursor in fallback');
+        G.failMarkerSample = false;
+        view.markers.nextRefresh = 0; view.update(window, c);
+        eq(view.markerFallback, false, 'Marker rendering resumes without closing the map');
+        eq(own.content.alpha, 0., 'Recovered custom cursor replaces native artwork again');
         c = change(c, 'overrideBigMapMarkers', false); view.update(window, c);
         eq(view.root, oldRoot, 'Legacy override=false cannot disable enhanced map');
         c = change(c, 'mainMapEnabled', false); view.update(window, c);

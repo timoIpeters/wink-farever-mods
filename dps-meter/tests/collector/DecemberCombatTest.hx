@@ -6,11 +6,15 @@ class DecemberCombatTest {
     static var checks = 0;
     static function check(ok:Bool, why:String):Void { checks++; if (!ok) throw why; }
     static function main():Void {
-        var c = new Collector(MeterConfig.defaults()), layer:Dynamic = {isRift:false};
+        var settings = MeterConfig.defaults(); settings.debug = true;
+        var c = new Collector(settings), layer:Dynamic = {isRift:false};
         var me:Dynamic = {__uid:"9007199254740993", name:"First", player:{isMe:true}, layer:layer};
         var ally:Dynamic = {__uid:"9007199254740992", name:"Second", player:{isMe:false}, layer:layer};
         var boss:Dynamic = {__uid:"boss", kind:"Boss", inf:{flags:16}};
         for (u in [me, ally]) { DisplayFixture.weak(u); c.profile(u); c.model.party[G.uid(u)] = true; }
+        me.player.group = {players:{array:[me.player, ally.player]}};
+        // The native party knows the ally before the collector's next 250 ms roster poll.
+        c.model.party.remove(G.uid(ally));
         c.hero = me; c.layer = layer; c.model.me = G.uid(me); c.combatEnter(G.uid(me), 1);
         var ability = (id:String, owner:Dynamic) -> ({__type:"st.skill.Skill", kind:id, owner:owner}:Dynamic);
         var a = ability("First skill", me), b = ability("Second skill", ally);
@@ -34,6 +38,10 @@ class DecemberCombatTest {
         c.frames.packet(boss, packet(me, 9), 4.5); c.frames.flush(4.5);
         check(mine.skills["Unknown damage"].hits == 2 && mine.damage == 46,
             "Ambiguous or expired FX leave the exact amount unattributed to a skill");
+        var previousDamage = theirs.damage, previousVisuals = c.allyVisuals;
+        c.frames.visual(boss, {skill:b}, 4.8); c.frames.flush(4.95);
+        check(c.allyVisuals == previousVisuals + 1 && c.allyPackets == 1 && c.selfPackets == 3
+            && theirs.damage == previousDamage, "Trace distinguishes a remote effect from an exact packet; FX never invents damage");
         var before = mine.hits;
         var dodge = packet(me, 150); dodge.blocker = "DamageDodge";
         c.frames.packet(boss, dodge, 5); c.frames.flush(5);

@@ -70,6 +70,11 @@ class NativeTimelineTest {
         check(rows("damage")[3].source == "boss" && rows("damage")[3].target == "me", "Incoming attacks retain their attacker");
         hit.source = ally; hit.target = boss; recorder.damage(boss, DisplayFixture.hit(hit), now + 3);
         check(rows("damage").length == 4, "Unrelated other-player combat is excluded");
+        recorder.partyActor = (_, uid) -> uid == "ally";
+        recorder.damage(boss, DisplayFixture.hit(hit), now + 3);
+        var partyRow = rows("damage")[4];
+        check(partyRow.source == "ally" && partyRow.target == "boss" && partyRow.amount == hit._amount
+            && dpsmeter.DetailedReport.matches(partyRow, "me", "outgoing"), "Party hits are recorded and can be filtered as damage dealt");
         var attr:Dynamic = {unit:hero, health:900., __host:{isSyncingProperty:26}};
         recorder.health(attr, 950); check(rows("health_loss").length == 0, "Passive health regeneration creates no healing timeline row");
         recorder.health(attr, 800);

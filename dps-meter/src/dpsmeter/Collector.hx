@@ -12,6 +12,10 @@ class Collector {
     var config:MeterSettings;
     var hero:Dynamic;
     var layer:Dynamic;
+    var allyVisuals = 0;
+    var allyPackets = 0;
+    var selfPackets = 0;
+    var unresolvedPackets = 0;
     var lastRoster:Float = -1;
     var lastGroupSeen:Float = -1;
     var groupMembers:Map<String, Bool> = [];
@@ -41,7 +45,9 @@ class Collector {
             if (timeline != null) try timeline.damage(target, hit, now) catch (error:Dynamic) timeline.report(error);
             try damage(target, hit, now) catch (_:Dynamic) interruptRecording();
         });
+        if (config.debug) frames.observe = observeDamageTransport;
         this.timeline = timeline;
+        if (timeline != null) timeline.partyActor = partyActor;
         if (timeline != null) healingCapture.onRecorded = e -> {
             try timeline.healed(e) catch (error:Dynamic) timeline.report(error);
         };
@@ -59,6 +65,7 @@ class Collector {
         if (changed) {
             healingCapture.flush(now, true);
             model.reset(now); hero = nextHero; layer = nextLayer;
+            allyVisuals = allyPackets = selfPackets = unresolvedPackets = 0;
             groupMembers = []; lastGroupSeen = -1; lastRoster = -1;
             profileRefresh = []; profileWeapons = [];
             phrixes = null;
@@ -288,7 +295,13 @@ class Collector {
     }
     public function combatExit(uid:String, now:Float):Void {
         frames.flush(now, true);
-        if (uid == model.me) refreshPhrixes(now);
+        if (uid == model.me) {
+            if (config.debug && allyVisuals + allyPackets + selfPackets + unresolvedPackets > 0) {
+                trace('[DPS Meter] Damage transport: ally hit effects=$allyVisuals, exact ally packets=$allyPackets, exact self packets=$selfPackets, unresolved packets=$unresolvedPackets');
+                allyVisuals = allyPackets = selfPackets = unresolvedPackets = 0;
+            }
+            refreshPhrixes(now);
+        }
         else if (model.inCombat || model.current == null || !model.party.exists(uid)) return;
         // A phase/death update can arrive between roster polls and this RPC.
         if (model.dungeonBoss != null) refreshDungeonBoss(G.field(layer, "isRift") == true);
@@ -505,6 +518,26 @@ class Collector {
             catch (error:Dynamic) timeline.report(error);
         return null;
     }
+    /** A first hit may arrive before Player.hero and the periodic roster refresh agree. */
+    function partyActor(unit:Dynamic, uid:String):Bool {
+        if (uid == "" || uid == "0" || hero == null) return false;
+        if (uid == model.me || model.party.exists(uid)) return true;
+        var mine = G.field(hero, "player"), other = G.field(unit, "player");
+        if (mine == null || other == null || layer == null || G.field(unit, "layer") != layer) return false;
+        if (G.field(layer, "isRift") != true
+            && (G.field(mine, "group") == null || G.call("st.Player", "isSameGroup", mine, [other, null]) != true)) return false;
+        return true;
+    }
+
+    function observeDamageTransport(exact:Bool, unit:Dynamic, fallback:String, skill:Dynamic):Void {
+        var owner = NativeHealing.owner(unit, skill).source;
+        var uid = G.uid(owner);
+        if (uid == "" || uid == "0") uid = fallback;
+        if (model.me != "" && uid == model.me) { if (exact) selfPackets++; }
+        else if (partyActor(owner, uid)) { if (exact) allyPackets++; else allyVisuals++; }
+        else if (exact && owner == null) unresolvedPackets++;
+    }
+
     public function damage(target:Dynamic, damage:DisplayHit, now:Float):Void {
         if (!config.enabled || hero == null || damage == null || G.field(target, "simulatingServer") == true) return;
         if (model.boss == null && model.lastBoss != null && model.lastBoss.pendingHealing > 0)
@@ -522,13 +555,12 @@ class Collector {
         if (uid == "" || uid == "0") uid = damage.sourceId;
         var info = profile(source);
         if (info == null && !model.profiles.exists(uid)) return;
+        if (partyActor(source, uid)) model.party[uid] = true;
         if (G.field(layer, "isRift") == true) {
             model.enableRift();
             // Read the cached objective on the first real hit after countdown,
             // avoiding a 4 Hz polling gap or a full unit scan for each hit.
             refreshRiftGates();
-            // A newly arrived player's hit can precede the next roster refresh.
-            if (G.field(source, "layer") == layer) model.party[uid] = true;
         }
         var skillId = NativeCasts.id(NativeCasts.origin(owner.skill));
         if (skillId == "") skillId = damage.skillId == "" ? "Unknown damage" : damage.skillId;

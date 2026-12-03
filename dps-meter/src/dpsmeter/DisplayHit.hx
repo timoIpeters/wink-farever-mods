@@ -34,6 +34,12 @@ class DisplayHit {
     }
     public static function resolve(weak:Dynamic):Dynamic {
         // The native resolver takes a boxed I64. Never round-trip through a number/string.
-        return weak == null ? null : G.staticCall("hxbit._Weak.Weak_Impl_", "resolve", [weak]);
+        var unit:Dynamic = weak == null ? null : G.staticCall("hxbit._Weak.Weak_Impl_", "resolve", [weak]);
+        #if hl
+        // The resolver returns hxbit.Serializable (a virtual). Like the game's
+        // cast to ent.GameObject, use the real entity for identity and ownership.
+        if (unit != null && hl.Type.getDynamic(unit).kind == HVirtual) unit = hl.Api.getVirtualValue(unit);
+        #end
+        return unit;
     }
 }

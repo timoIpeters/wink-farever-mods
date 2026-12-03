@@ -12,7 +12,9 @@ A native party damage/healing meter with fight history, detailed reports, and Fa
 - Detailed reports with graphs, a continuously scrolling event list with a scrollbar, and event filters including source and target. Selecting a graph applies matching event filters, which remain individually editable. Click the graph to jump to that time, or expand an event for its details. Buff/debuff graphs show each target's uptime percentage over the full fight, counting overlapping instances only once.
 - Party Ready Check with a countdown and optional audio. The leader can type `rc`; players respond with `r` or `nr`, or use the popup buttons. Use `cancelrc` to cancel.
 
-Reports reflect events observed by your client, so totals can differ between players. Older logs may not contain every detail available in new reports.
+Reports reflect events observed by your client, so totals can differ between players. Older logs may not contain every detail available in new reports. In detailed reports, **Damage dealt** initially selects **You**; select another source or **All sources** to see recorded party hits.
+
+On the December client, hit effects identify an attacker and skill, but only a damage result received by the client supplies the exact amount. To check what your client receives, set `debug` to `true` in the DPS Meter configuration and restart the game. After leaving combat, the HLX log's `[DPS Meter] Damage transport:` line counts ally hit effects separately from exact ally and self packets. Effect counts are not damage totals.
 
 ## Fareverly
 

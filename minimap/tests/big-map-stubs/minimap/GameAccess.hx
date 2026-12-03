@@ -38,7 +38,11 @@ class GameAccess {
         return Math.isFinite(n) ? n : fallback;
     }
     public static function integer(v:Dynamic, fallback:Int = 0):Int return Std.int(number(v, fallback));
-    public static function family(o:Dynamic):String return text(field(o, "family"));
+    public static var failMarkerSample = false;
+    public static function family(o:Dynamic):String {
+        if (failMarkerSample) throw "Marker source temporarily unavailable";
+        return text(field(o, "family"));
+    }
     public static function array(v:Dynamic, proxy:Bool = false):Array<Dynamic> {
         arraysRead++;
         if (proxy) v = field(v, "array");

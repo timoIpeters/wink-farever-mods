@@ -40,6 +40,7 @@ class BigMapView {
     var riftLabelWorldScale:Float = 0;
     var revision:Int = -1;
     var nativeCount:Int = -1;
+    var markerFallback:Bool = false;
     var tileScale:Float = 0;
     var scale:Float = 0;
     var ownScale:Float = 0;
@@ -107,7 +108,25 @@ class BigMapView {
         // hero. Static locations remain cached; live data still samples at 5 Hz.
         markers.setViewport(projection.x, projection.y, projection.width, projection.height);
         markers.update(hero, fastTravel ? filters.travelSettings() : filters.settings(), 0, 0, Math.POSITIVE_INFINITY, scale, 0, rifts);
-        if (!markers.healthy) throw "Marker refresh failed";
+        // A missing marker source must not remove the window controls, steal fast-travel
+        // clicks, or reset the collector before its own retry can run.
+        if (!markers.healthy) {
+            if (!markerFallback) {
+                markerFallback = true;
+                nativeMarkers.dispose();
+                G.call("h2d.Object", "set_visible", markerViewport, [false]);
+                G.call("h2d.Object", "set_visible", priorityViewport, [false]);
+                revision = -1; nativeCount = -1; riftLabelRevision = -1; hoverState = null;
+                hideCaption();
+            }
+            updateControls();
+            return;
+        }
+        if (markerFallback) {
+            markerFallback = false;
+            G.call("h2d.Object", "set_visible", markerViewport, [true]);
+            G.call("h2d.Object", "set_visible", priorityViewport, [true]);
+        }
         var count = G.integer(G.field(G.field(window, "markers"), "length"));
         if (revision != markers.revision || nativeCount != count) {
             nativeMarkers.sample(window, markers.points, hero, fastTravel);
@@ -126,11 +145,15 @@ class BigMapView {
             G.call("h2d.Object", "setPosition", arrow, [hx, hy]);
         var heading = G.number(G.field(hero, "rotationZ"));
         if (G.field(arrow, "rotation") != heading) G.call("h2d.Object", "set_rotation", arrow, [heading]);
+        updateControls();
+        updateHover();
+    }
+
+    function updateControls():Void {
         var mapWidth = G.number(G.field(container, "calculatedWidth")), mapHeight = G.number(G.field(container, "calculatedHeight"));
         bonusDungeon.update(hero, mapWidth, mapHeight);
         filterBar.update(window, mapWidth, mapHeight, bonusDungeon.visible ? 76 : 0);
         observeNativeInput();
-        updateHover();
     }
 
     function create():Void {
@@ -405,7 +428,7 @@ class BigMapView {
         markerViewport = null; root = null; arrow = null; markers = null; rifts = null; nativeMarkers = null;
         overlay = null; input = null; caption = null; measurements = null;
         projection = null; hoverState = null;
-        revision = -1; nativeCount = -1; tileScale = 0; scale = 0; ownScale = 0;
+        revision = -1; nativeCount = -1; markerFallback = false; tileScale = 0; scale = 0; ownScale = 0;
         riftFontSource = null; riftFont = null;
         riftLabel = null; riftLabelText = ""; riftLabelRevision = -1; riftLabelPoint = null; riftLabelWorldScale = 0; travelHovered = false;
         width = 0; height = 0; hovered = false; captionKey = ""; captionVisible = false;

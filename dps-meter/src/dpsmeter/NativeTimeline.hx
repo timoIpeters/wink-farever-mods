@@ -13,6 +13,7 @@ class NativeTimeline {
     var config:MeterConfig.MeterSettings;
     var hero:Dynamic;
     var me:String = "";
+    public var partyActor:(Dynamic, String)->Bool;
     var statuses:Map<String, TimelineEvent> = [];
     var statusDurations:Map<String, Float> = [];
     var procs:Map<String, Bool> = [];
@@ -89,8 +90,14 @@ class NativeTimeline {
         var owner = NativeHealing.owner(source, skill);
         var sourceId = G.uid(owner.source), targetId = G.uid(target);
         if (sourceId == "") sourceId = fallbackSource;
-        if (sourceId != me && targetId != me) return null;
+        var sourceParty = sourceId == me, targetParty = targetId == me;
+        if (kind == "damage" && partyActor != null) {
+            if (!sourceParty) sourceParty = partyActor(owner.source, sourceId);
+            if (!targetParty) targetParty = partyActor(target, targetId);
+        }
+        if (!sourceParty && !targetParty) return null;
         var e = CombatTimeline.event(kind, sourceId, targetId, G.text(G.field(skill, "kind"), id));
+        if (kind == "damage") { e.sourceParty = sourceParty; e.targetParty = targetParty; }
         e.sourceName = name(owner.source); e.targetName = name(target);
         var targetKind = G.text(G.field(target, "kind"));
         if (targetKind != "") e.targetKind = targetKind;

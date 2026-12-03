@@ -100,8 +100,8 @@ class DetailedReport {
         // Retain them in saved recordings without cluttering any event view.
         if (e.kind == "health_sample") return false;
         return switch filter {
-        case "outgoing": e.kind == "damage" && e.source == me;
-        case "incoming": e.kind == "damage" && e.target == me;
+        case "outgoing": e.kind == "damage" && (e.source == me || e.sourceParty == true);
+        case "incoming": e.kind == "damage" && (e.target == me || e.targetParty == true);
         case "actions": isUse(e);
         case "healing": e.kind == "heal";
         case "shield": StringTools.startsWith(e.kind, "shield_");
