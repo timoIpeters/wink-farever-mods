@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.GameAccess as G;
 import dpsmeter.EncounterCoverage;
 
@@ -51,7 +52,7 @@ class NativeEncounterCoverage {
                 }
                 if (kind == "KillBoss") {
                     var target = G.field(objective, "target");
-                    if (target != null && Type.enumConstructor(target) == "Unit")
+                    if (target != null && GameEnum.name(target) == "Unit")
                         riftBossKind = G.text(Type.enumParameters(target)[0]);
                 }
             }

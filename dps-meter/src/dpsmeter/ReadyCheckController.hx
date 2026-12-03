@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.GameAccess as G;
 import dpsmeter.MeterConfig.MeterSettings;
 
@@ -32,7 +33,7 @@ class ReadyCheckController {
     }
     function channel(message:Dynamic):String {
         var value = G.field(message, "channel");
-        return value == null ? "" : Type.enumConstructor(value);
+        return value == null ? "" : GameEnum.name(value);
     }
     public function outgoing(client:Dynamic, message:Dynamic, now:Float):Void {
         if (!ownClient(client) || G.field(message, "notify") != null) return;

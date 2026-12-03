@@ -9,9 +9,10 @@ class HlxRuntime {
     public static function resolveType(name:String):String return name;
     public static function resolveStaticField(type:String, field:String):Dynamic {
         if (type == "ui.BaseUI" && field == "current") return ui;
+        if (type == "h2d.FlowLayout" && (field == "Horizontal" || field == "Vertical")) return field;
+        if (type == "h2d.FlowAlign" && (field == "Middle" || field == "Top")) return field;
         throw "Unexpected static field: " + type + "." + field;
     }
-    public static function constructEnum(type:String, name:String, args:Array<Dynamic>):Dynamic return name;
     public static function resolveField(object:Dynamic, field:String):Dynamic return Reflect.field(object, field);
     public static function setField(object:Dynamic, field:String, value:Dynamic):Void Reflect.setField(object, field, value);
     public static function resolveMember(typeName:String, method:String):ResolvedMember return {typeName:typeName, method:method};

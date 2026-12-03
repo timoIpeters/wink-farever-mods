@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.GameAccess as G;
 import dpsmeter.HistoryCatalog;
 
@@ -50,7 +51,7 @@ class NativeCombatMetadata {
                 if (kind == "KillAllDungeonFoes") clearFoes = true;
                 if (kind == "KillBoss") {
                     var target = G.field(objective, "target");
-                    if (target != null && Type.enumConstructor(target) == "Unit") {
+                    if (target != null && GameEnum.name(target) == "Unit") {
                         var boss = G.text(Type.enumParameters(target)[0]);
                         if (boss != "") { ready = true; if (bosses.indexOf(boss) < 0) bosses.push(boss); }
                     }
@@ -88,7 +89,7 @@ class NativeCombatMetadata {
             for (ctx in contexts) for (objective in G.array(G.field(ctx, "objectives"), true)) {
                 if (G.text(G.field(objective, "kind")) != objectiveKind) continue;
                 var target = G.field(objective, "target");
-                if (target != null && Type.enumConstructor(target) == "Unit"
+                if (target != null && GameEnum.name(target) == "Unit"
                     && G.text(Type.enumParameters(target)[0]) == boss) {
                     if (G.call("st.Objective", "isCompleted", objective) == true) return true;
                     completed = false;

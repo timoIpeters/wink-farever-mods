@@ -1,5 +1,6 @@
 package moresettings;
 
+import gamecompat.GameEnum;
 import moresettings.GameAccess as G;
 
 /** Require the full party in the instance lobby before its owner can start. */
@@ -15,7 +16,7 @@ class DungeonPartyGuard {
             if (lobby == null || G.field(lobby, "removed") == true) return false;
             var state = G.field(lobby, "state");
             if (state == null) return false;
-            var phase = Type.enumConstructor(state);
+            var phase = GameEnum.name(state);
             // During the countdown the same action cancels the launch. Other
             // members use it to toggle Ready; neither action should be blocked.
             if (phase != "WaitPlayers" && phase != "AllPlayersReady") return false;

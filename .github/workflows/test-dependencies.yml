@@ -34,3 +34,10 @@ jobs:
           HL: ${{ github.workspace }}/.dependency-hashlink/hl
           LD_LIBRARY_PATH: ${{ github.workspace }}/.dependency-hashlink
         run: python3 -m unittest discover -s shared/tests -p 'test_dependency_bootstrap.py' -v
+      - name: Read game enum values without casting their reflection companions
+        working-directory: shared
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/.dependency-hashlink
+        run: |
+          haxe -cp src -cp tests -main GameEnumTest -dce full -hl "$RUNNER_TEMP/game-enum-test.hl"
+          ../.dependency-hashlink/hl "$RUNNER_TEMP/game-enum-test.hl"

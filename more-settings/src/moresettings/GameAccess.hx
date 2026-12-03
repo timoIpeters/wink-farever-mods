@@ -1,5 +1,6 @@
 package moresettings;
 
+import gamecompat.GameEnum;
 import hlx.runtime.ResolvedMember;
 
 /** All game objects stay in their original HL module; never cast game arrays to Array<Dynamic>. */
@@ -86,7 +87,7 @@ class GameAccess {
     public static function enumValue(type:String, name:String, args:Array<Dynamic>):Dynamic {
         var t = HlxRuntime.resolveType(type);
         if (t == null) throw "Game enum unavailable: " + type;
-        return HlxRuntime.constructEnum(t, name, args);
+        return GameEnum.create(HlxRuntime.resolveStaticField(t, "__type__"), name, args);
     }
     public static function array(value:Dynamic, proxy:Bool = false):Array<Dynamic> {
         if (proxy) value = field(value, "array");

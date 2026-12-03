@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.CombatModel.Fight;
 import dpsmeter.RiftTracker.RiftRecap;
 import dpsmeter.FightHistory;
@@ -652,7 +653,7 @@ class NativeHistoryWindow {
         dragging = true;
         G.call("h2d.Interactive", "startDrag", dragSurface, [(e:Dynamic) -> {
             G.set(e, "propagate", false);
-            var kind = Type.enumConstructor(G.field(e, "kind"));
+            var kind = GameEnum.name(G.field(e, "kind"));
             if (kind == "ERelease" || kind == "EReleaseOutside") finishDrag();
         }, () -> finishDrag()]);
     }

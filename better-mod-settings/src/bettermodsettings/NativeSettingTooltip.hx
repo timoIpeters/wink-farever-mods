@@ -1,5 +1,6 @@
 package bettermodsettings;
 
+import gamecompat.GameEnum;
 import bettermodsettings.SettingTooltip.TooltipBounds;
 import haxe.ds.ObjectMap;
 
@@ -212,7 +213,7 @@ class NativeSettingTooltip {
 
     public static function onPointerEvent(event:Dynamic):Void {
         if (active == null) return;
-        var kind = Type.enumConstructor(field(event, "kind"));
+        var kind = GameEnum.name(field(event, "kind"));
         if (kind == "EWheel" || kind == "EPush" || kind == "EFocusLost") hide();
     }
 

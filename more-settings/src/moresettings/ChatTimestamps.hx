@@ -1,5 +1,6 @@
 package moresettings;
 
+import gamecompat.GameEnum;
 import haxe.ds.ObjectMap;
 import moresettings.GameAccess as G;
 
@@ -29,7 +30,7 @@ class ChatTimestamps {
         var message = G.field(instance, "message");
         var channel = G.field(message, "channel");
         if (channel == null) return;
-        switch (Type.enumConstructor(channel)) {
+        switch (GameEnum.name(channel)) {
             // These two channels already get native [HH:MM] timestamps.
             case "System", "AllSystem": return;
             case "Local", "All", "Group", "Player":

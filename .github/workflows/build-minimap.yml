@@ -73,23 +73,23 @@ jobs:
           LD_LIBRARY_PATH: ${{ github.workspace }}/.minimap-hashlink
         run: |
           mkdir -p build
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main BigMapTest -hl build/big-map-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main BigMapTest -hl build/big-map-test.hl
           ../.minimap-hashlink/hl build/big-map-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main MainMapPerformanceTest -hl build/main-map-performance-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main MainMapPerformanceTest -hl build/main-map-performance-test.hl
           ../.minimap-hashlink/hl build/main-map-performance-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main MainMapControlsTest -hl build/main-map-controls-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main MainMapControlsTest -hl build/main-map-controls-test.hl
           ../.minimap-hashlink/hl build/main-map-controls-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main MapRefinementsTest -hl build/map-refinements-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main MapRefinementsTest -hl build/map-refinements-test.hl
           ../.minimap-hashlink/hl build/map-refinements-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main SharedMapFiltersTest -hl build/shared-map-filters-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main SharedMapFiltersTest -hl build/shared-map-filters-test.hl
           ../.minimap-hashlink/hl build/shared-map-filters-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main MinimapFilterPanelTest -hl build/minimap-filter-panel-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main MinimapFilterPanelTest -hl build/minimap-filter-panel-test.hl
           ../.minimap-hashlink/hl build/minimap-filter-panel-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -cp tests/hud-stubs -main MinimapLayoutTest -hl build/minimap-layout-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -cp tests/hud-stubs -main MinimapLayoutTest -hl build/minimap-layout-test.hl
           ../.minimap-hashlink/hl build/minimap-layout-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main MapChangesTest -hl build/map-changes-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main MapChangesTest -hl build/map-changes-test.hl
           ../.minimap-hashlink/hl build/map-changes-test.hl
-          haxe -cp src -cp tests -cp tests/big-map-stubs -main WorldChestMarkersTest -hl build/world-chest-markers-test.hl
+          haxe -cp src -cp ../shared/src -cp tests -cp tests/big-map-stubs -main WorldChestMarkersTest -hl build/world-chest-markers-test.hl
           ../.minimap-hashlink/hl build/world-chest-markers-test.hl
 
   build:

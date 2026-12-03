@@ -1,5 +1,6 @@
 package bettermodsettings;
 
+import gamecompat.GameEnum;
 import haxe.Json;
 import modinput.Hotkey;
 import modconfig.CommonSettings;
@@ -126,7 +127,7 @@ class BetterModSettingsMod {
     @:hlx.prefix(hxd.Key.onEvent)
     static function consumeAssignmentInput(event:Dynamic):HlxPrefixResult<Void> {
         if (!captureInput.blocking) return Continue;
-        var kind = Type.enumConstructor(HlxRuntime.resolveField(event, "kind"));
+        var kind = GameEnum.name(HlxRuntime.resolveField(event, "kind"));
         var key = switch (kind) {
             case "EKeyDown", "EKeyUp":
                 cast(HlxRuntime.resolveField(event, "keyCode"), Int);
@@ -1341,7 +1342,7 @@ class BetterModSettingsMod {
             if (getFlowPropertiesMember == null || flowAlignType == null)
                 return;
 
-            var middle:Dynamic = HlxRuntime.constructEnum(flowAlignType, "Middle", []);
+            var middle:Dynamic = HlxRuntime.resolveStaticField(flowAlignType, "Middle");
             if (middle == null)
                 return;
             var container:Dynamic = HlxRuntime.resolveField(line, "container");
@@ -1516,7 +1517,7 @@ class BetterModSettingsMod {
 
             var left:Dynamic = flowAlignType == null
                 ? null
-                : HlxRuntime.constructEnum(flowAlignType, "Left", []);
+                : HlxRuntime.resolveStaticField(flowAlignType, "Left");
             if (left != null && setHorizontalAlignMember != null)
                 HlxRuntime.callResolved(setHorizontalAlignMember, [flow, left]);
 
@@ -1677,12 +1678,12 @@ class BetterModSettingsMod {
                 HlxRuntime.callResolved(setMultilineMember, [viewport, false]);
             var hidden:Dynamic = flowOverflowType == null
                 ? null
-                : HlxRuntime.constructEnum(flowOverflowType, "Hidden", []);
+                : HlxRuntime.resolveStaticField(flowOverflowType, "Hidden");
             if (hidden != null && setOverflowMember != null)
                 HlxRuntime.callResolved(setOverflowMember, [viewport, hidden]);
             var left:Dynamic = flowAlignType == null
                 ? null
-                : HlxRuntime.constructEnum(flowAlignType, "Left", []);
+                : HlxRuntime.resolveStaticField(flowAlignType, "Left");
             if (left != null && setHorizontalAlignMember != null)
                 HlxRuntime.callResolved(setHorizontalAlignMember, [viewport, left]);
 
@@ -1854,10 +1855,10 @@ class BetterModSettingsMod {
             );
             var left:Dynamic = flowAlignType == null
                 ? null
-                : HlxRuntime.constructEnum(flowAlignType, "Left", []);
+                : HlxRuntime.resolveStaticField(flowAlignType, "Left");
             var middle:Dynamic = flowAlignType == null
                 ? null
-                : HlxRuntime.constructEnum(flowAlignType, "Middle", []);
+                : HlxRuntime.resolveStaticField(flowAlignType, "Middle");
             if (viewport != null && left != null
                 && setHorizontalAlignMember != null)
                 HlxRuntime.callResolved(setHorizontalAlignMember, [
@@ -2172,7 +2173,7 @@ class BetterModSettingsMod {
             var flow:Dynamic = HlxRuntime.resolveField(properties, "obj");
             var middle:Dynamic = flowAlignType == null
                 ? null
-                : HlxRuntime.constructEnum(flowAlignType, "Middle", []);
+                : HlxRuntime.resolveStaticField(flowAlignType, "Middle");
             if (flow == null || middle == null)
                 return;
             if (setHorizontalAlignMember != null)
@@ -2248,7 +2249,7 @@ class BetterModSettingsMod {
 
             var middle:Dynamic = flowAlignType == null
                 ? null
-                : HlxRuntime.constructEnum(flowAlignType, "Middle", []);
+                : HlxRuntime.resolveStaticField(flowAlignType, "Middle");
             if (middle != null) {
                 if (getFlowPropertiesMember != null) {
                     var flowProperties:Dynamic = HlxRuntime.callResolved(

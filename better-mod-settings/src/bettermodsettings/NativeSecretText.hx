@@ -23,7 +23,7 @@ class NativeSecretText {
         fixedSize(parent, 280, 38);
         fixedSize(textbox, 230, 38);
         var row = HlxRuntime.resolveField(parent, "obj");
-        var horizontal = HlxRuntime.constructEnum(HlxRuntime.resolveType("h2d.FlowLayout"), "Horizontal", []);
+        var horizontal = HlxRuntime.resolveStaticField(HlxRuntime.resolveType("h2d.FlowLayout"), "Horizontal");
         style(parent, "layout", horizontal);
         style(parent, "multiline", false);
         style(parent, "hspacing", 8);
@@ -90,7 +90,7 @@ class NativeSecretText {
 
     static function align(parent:Dynamic, dom:Dynamic):Void {
         var object = HlxRuntime.resolveField(dom, "obj");
-        var middle = HlxRuntime.constructEnum(HlxRuntime.resolveType("h2d.FlowAlign"), "Middle", []);
+        var middle = HlxRuntime.resolveStaticField(HlxRuntime.resolveType("h2d.FlowAlign"), "Middle");
         style(dom, "position", false);
         style(dom, "valign", middle);
         style(dom, "offset-x", 0);

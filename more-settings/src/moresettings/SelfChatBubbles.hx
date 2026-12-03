@@ -1,5 +1,6 @@
 package moresettings;
 
+import gamecompat.GameEnum;
 import moresettings.GameAccess as G;
 
 /** A native overhead chat bubble without the local player's name/health widget. */
@@ -27,7 +28,7 @@ class SelfChatBubbles {
             || uid == "" || G.text(G.field(sender, "uid")) != uid || G.text(G.field(message, "text")) == "") return;
         var channel = G.field(message, "channel");
         if (channel == null) return;
-        switch (Type.enumConstructor(channel)) {
+        switch (GameEnum.name(channel)) {
             case "Group", "All": pending = message; pendingClient = client;
             // Native ChatBubble already handles Local. A newer Local message
             // supersedes queued Group/All text from the same frame.

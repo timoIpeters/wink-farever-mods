@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.CombatTimeline;
 import dpsmeter.CombatModel;
 import dpsmeter.GameAccess as G;
@@ -158,7 +159,7 @@ class NativeTimeline {
         var type = skill == G.field(hero, "dashSkill") || id == "Dash" ? "dodge_use"
             : G.call("st.skill.BaseSkill", "isBlock", skill) == true ? "block_use" : "skill_use";
         var targetObject:Dynamic = null;
-        if (target != null && Type.enumConstructor(target) == "Target") targetObject = Type.enumParameters(target)[0];
+        if (target != null && GameEnum.name(target) == "Target") targetObject = Type.enumParameters(target)[0];
         var e = hit(type, hero, targetObject, skill);
         if (e == null) return;
         e.outcome = "Used"; emit(e);

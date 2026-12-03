@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.GameAccess as G;
 
 private typedef ReadyAudioClip = {
@@ -61,7 +62,7 @@ class ReadyCheckAudio {
         var channels = G.integer(G.field(data, "channels"));
         var samples = G.integer(G.field(data, "samples"));
         if (rate < 8000 || rate > 192000 || channels < 1 || channels > 2 || samples <= 0 || samples > rate * 10
-            || Type.enumConstructor(G.field(data, "sampleFormat")) != "I16") throw "Unexpected Ready Check sound format: " + resource;
+            || GameEnum.name(G.field(data, "sampleFormat")) != "I16") throw "Unexpected Ready Check sound format: " + resource;
         var output = haxe.io.Bytes.alloc(samples * channels * 2);
         var nativeOutput = decoderBytes(output);
         G.call("hxd.snd.Data", "decode", data, [nativeOutput, 0, 0, samples]);

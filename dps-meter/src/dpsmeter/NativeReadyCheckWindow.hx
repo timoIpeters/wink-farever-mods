@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.GameAccess as G;
 import dpsmeter.NativeUi.*;
 import dpsmeter.MeterConfig.MeterSettings;
@@ -186,7 +187,7 @@ class NativeReadyCheckWindow {
         dragging = true;
         G.call("h2d.Interactive", "startDrag", dragSurface, [(event:Dynamic) -> {
             G.set(event, "propagate", false);
-            var kind = Type.enumConstructor(G.field(event, "kind"));
+            var kind = GameEnum.name(G.field(event, "kind"));
             if (kind == "ERelease" || kind == "EReleaseOutside") finishDrag();
         }, () -> finishDrag()]);
     }

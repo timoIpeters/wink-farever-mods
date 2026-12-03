@@ -1,5 +1,6 @@
 package bettermodsettings;
 
+import gamecompat.GameEnum;
 /** Uses Farever's options dropdown and its separate, unclipped list window. */
 class NativeDropdown {
     static var controls:Array<Dynamic> = [];
@@ -55,7 +56,7 @@ class NativeDropdown {
     /** Run after native hit testing, without consuming or changing the click. */
     public static function onPointerEvent(event:Dynamic):Void {
         if (controls.length == 0) return;
-        var kind = Type.enumConstructor(HlxRuntime.resolveField(event, "kind"));
+        var kind = GameEnum.name(HlxRuntime.resolveField(event, "kind"));
         if (kind == "EWheel") { closeAll(); return; }
         if (kind != "EPush") return;
         var target:Dynamic = null;

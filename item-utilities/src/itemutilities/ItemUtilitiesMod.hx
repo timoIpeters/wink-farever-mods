@@ -1,5 +1,6 @@
 package itemutilities;
 
+import gamecompat.GameEnum;
 import modinput.NativeHotkey;
 
 import haxe.Json;
@@ -717,7 +718,7 @@ class ItemUtilitiesMod {
     }
 
     static function bankAffinityUnavailable():Dynamic {
-        return HlxRuntime.constructEnum(HlxRuntime.resolveType("EReason"), "Custom", ["The assigned bank tab is unavailable."]);
+        return GameEnum.create(HlxRuntime.resolveStaticField(HlxRuntime.resolveType("EReason"), "__type__"), "Custom", ["The assigned bank tab is unavailable."]);
     }
 
     static function isProtectedTransferDestination(inventory:Dynamic):Bool {
@@ -755,7 +756,7 @@ class ItemUtilitiesMod {
     static function getJunkItemReason():Dynamic {
         if (junkItemReason == null) {
             if (eReasonType == null) eReasonType = HlxRuntime.resolveType("EReason");
-            junkItemReason = HlxRuntime.constructEnum(eReasonType, "Custom", ["Unmark this item as junk first"]);
+            junkItemReason = GameEnum.create(HlxRuntime.resolveStaticField(eReasonType, "__type__"), "Custom", ["Unmark this item as junk first"]);
         }
         return junkItemReason;
     }
@@ -802,7 +803,7 @@ class ItemUtilitiesMod {
             if (eReasonType == null)
                 eReasonType = HlxRuntime.resolveType("EReason");
             if (eReasonType != null)
-                lockedItemReason = HlxRuntime.constructEnum(eReasonType, "Custom", ["Item is locked"]);
+                lockedItemReason = GameEnum.create(HlxRuntime.resolveStaticField(eReasonType, "__type__"), "Custom", ["Item is locked"]);
         } catch (error:Dynamic) logLockError("locked reason", error);
         return lockedItemReason;
     }

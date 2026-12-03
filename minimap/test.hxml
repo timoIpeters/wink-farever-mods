@@ -9,6 +9,7 @@
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -cp tests/hud-stubs
@@ -91,6 +92,7 @@
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main BigMapTest
@@ -102,42 +104,49 @@
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main MainMapPerformanceTest
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main MainMapControlsTest
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main SharedMapFiltersTest
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main MinimapFilterPanelTest
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main MapRefinementsTest
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main MapChangesTest
 --interp
 --next
 -cp src
+-cp ../shared/src
 -cp tests
 -cp tests/big-map-stubs
 -main WorldChestMarkersTest

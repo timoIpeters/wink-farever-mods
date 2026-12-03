@@ -1,5 +1,6 @@
 package itemutilities;
 
+import gamecompat.GameEnum;
 import haxe.ds.ObjectMap;
 import itemutilities.InspectAccess as G;
 import itemutilities.InspectUi as Ui;
@@ -294,7 +295,7 @@ class NativeUtilityUi {
     }
 
     public static function onPointerEvent(event:Dynamic):Void {
-        if (controls.length == 0 || Type.enumConstructor(G.field(event, "kind")) != "EPush") return;
+        if (controls.length == 0 || GameEnum.name(G.field(event, "kind")) != "EPush") return;
         var ui = G.current("ui.BaseUI", "current");
         if (ui == null) return;
         var target:Dynamic = null;

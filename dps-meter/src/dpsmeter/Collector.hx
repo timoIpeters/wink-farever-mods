@@ -1,5 +1,6 @@
 package dpsmeter;
 
+import gamecompat.GameEnum;
 import dpsmeter.MeterConfig.MeterSettings;
 import dpsmeter.CombatModel;
 import dpsmeter.GameAccess as G;
@@ -406,7 +407,7 @@ class Collector {
             if (G.text(G.field(objective, "kind")) != "KillBoss") continue;
             bossDefeated = G.call("st.Objective", "isCompleted", objective) == true;
             var target = G.field(objective, "target");
-            if (target != null && Type.enumConstructor(target) == "Unit")
+            if (target != null && GameEnum.name(target) == "Unit")
                 bossKind = G.text(Type.enumParameters(target)[0]);
         }
         refreshRiftGates();

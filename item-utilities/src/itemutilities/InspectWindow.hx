@@ -1,5 +1,6 @@
 package itemutilities;
 
+import gamecompat.GameEnum;
 import itemutilities.InspectAccess as G;
 import itemutilities.InspectUi.*;
 import itemutilities.InspectMenuContext.InspectTarget;
@@ -358,7 +359,7 @@ class InspectWindow {
         dragging = true;
         G.call("h2d.Interactive", "startDrag", dragSurface, [(event:Dynamic) -> {
             G.set(event, "propagate", false);
-            var kind = Type.enumConstructor(G.field(event, "kind"));
+            var kind = GameEnum.name(G.field(event, "kind"));
             if (kind == "ERelease" || kind == "EReleaseOutside") finishDrag();
         }, () -> finishDrag()]);
     }

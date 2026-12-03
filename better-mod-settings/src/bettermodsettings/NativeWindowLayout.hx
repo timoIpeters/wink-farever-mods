@@ -15,7 +15,7 @@ class NativeWindowLayout {
         // TitleWindow constructs its header last for native overlay styling.
         // BMS adds its own tabs after construction. Make the reading order explicit
         // instead of relying on that overlay CSS or pinning pixel coordinates.
-        var vertical = HlxRuntime.constructEnum(HlxRuntime.resolveType("h2d.FlowLayout"), "Vertical", []);
+        var vertical = HlxRuntime.resolveStaticField(HlxRuntime.resolveType("h2d.FlowLayout"), "Vertical");
         style(window, "layout", vertical);
         style(window, "reverse", false);
         call("h2d.Flow", "set_layout", window, [vertical]);
@@ -28,7 +28,7 @@ class NativeWindowLayout {
             style(window, "padding-" + side.toLowerCase(), 0);
             call("h2d.Flow", "set_padding" + side, window, [0]);
         }
-        var top = HlxRuntime.constructEnum(HlxRuntime.resolveType("h2d.FlowAlign"), "Top", []);
+        var top = HlxRuntime.resolveStaticField(HlxRuntime.resolveType("h2d.FlowAlign"), "Top");
         // valign changes this window's alignment in its parent. Options keeps
         // a centered anchor with a negative offset, so top-aligning that anchor
         // puts the header above the screen. Only align the contents here.

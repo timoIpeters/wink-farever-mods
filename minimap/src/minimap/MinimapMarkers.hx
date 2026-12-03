@@ -1,5 +1,6 @@
 package minimap;
 
+import gamecompat.GameEnum;
 import minimap.GameAccess as G;
 import minimap.MinimapSettings;
 import minimap.MarkerDetails.MarkerHover;
@@ -332,7 +333,7 @@ class MinimapMarkers {
                 // Use the same objective targets as the native zone's secret
                 // orb count. This excludes puzzle orbs and instance entrances.
                 for (target in G.array(G.staticCall("ui.win.MapWindow", "getZoneRedOrbs", [null]))) {
-                    if (Type.enumConstructor(target) != "Element") continue;
+                    if (GameEnum.name(target) != "Element") continue;
                     var id = G.text(Type.enumParameters(target)[0]);
                     var definition = G.call("haxe.ds.StringMap", "get", allElements, [id]);
                     if (G.text(G.field(definition, "mapId")) != level) continue;

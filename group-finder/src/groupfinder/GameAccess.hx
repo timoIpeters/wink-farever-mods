@@ -1,5 +1,6 @@
 package groupfinder;
 
+import gamecompat.GameEnum;
 import hlx.runtime.ResolvedMember;
 
 /** All game objects stay in their original HL module; never cast game arrays to Array<Dynamic>. */
@@ -92,11 +93,8 @@ class GameAccess {
     public static function enumValue(type:String,name:String,args:Array<Dynamic>):Dynamic {
         var t = HlxRuntime.resolveType(type);
         if (t == null) throw "Game enum unavailable: "+type;
-        return HlxRuntime.constructEnum(t,name,args);
+        return GameEnum.create(HlxRuntime.resolveStaticField(t, "__type__"), name, args);
     }
-    public static function enumName(value:Dynamic):String {
-        if (value == null || hl.Type.getDynamic(value).kind != HEnum) return "";
-        return Type.enumConstructor(value);
-    }
+    public static inline function enumName(value:Dynamic):String return GameEnum.name(value);
     public static function enumArgument(value:Dynamic,index:Int):Dynamic return array(staticCall("Type","enumParameters",[value]))[index];
 }
