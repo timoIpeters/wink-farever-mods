@@ -74,7 +74,7 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/.combat-hashlink
         run: |
-          haxe -cp src -cp ../.pipeline-hlx/hlx-runtime/src -cp tests -main GameAccessNumberTest -dce full -hl build/game-access-number-test.hl
+          haxe -cp src -cp ../shared/src -cp ../.pipeline-hlx/hlx-runtime/src -cp tests -main GameAccessNumberTest -dce full -hl build/game-access-number-test.hl
           ../.combat-hashlink/hl build/game-access-number-test.hl
       - name: Test damage-number styling on HashLink
         working-directory: more-settings
