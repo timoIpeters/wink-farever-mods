@@ -3,21 +3,93 @@ package moresettings;
 import moresettings.GameAccess as G;
 import moresettings.SettingsData.MoreSettingsConfig;
 
+private typedef IconHit = {time:Float, source:String, target:String, heal:Bool, attack:Null<Bool>, id:String};
+private typedef IconNumber = {time:Float, source:String, target:String, heal:Bool, attack:Null<Bool>, object:Dynamic, feed:Bool};
+
 /** Attaches skill art after native damage/healing number initialization. */
 class DamageSkillIcons {
     static inline var ICON_SIZE:Float = 16;
     static var tiles:Map<String, Dynamic> = [];
 
-    public static function apply(display:Dynamic, config:MoreSettingsConfig):Void {
-        if (!config.showSkillIconNextToDamageNumber || config.damageNumberLimit == "None") return;
-        if (display == null) return;
+    static inline var MATCH_WINDOW = 0.12;
+    static inline var LIMIT = 128;
+    static var baseAttack:Map<String, Bool> = [];
+    static var hits:Array<IconHit> = [];
+    static var numbers:Array<IconNumber> = [];
+    public static inline function hasWork():Bool return hits.length != 0 || numbers.length != 0;
+
+    public static inline function enabled(config:MoreSettingsConfig):Bool
+        return config.showSkillIconNextToDamageNumber && config.damageNumberLimit != "None";
+
+    static inline function valid(uid:String):Bool return uid != "" && uid != "0";
+
+    public static function hit(target:Dynamic, data:Dynamic, heal:Bool, now:Float):Void {
+        var skill = G.field(data, "skill");
+        if (skill == null) return;
+        var from = G.text(G.field(G.call("st.skill.ScriptHitData", "get_source", data), "__uid"));
+        var to = G.text(G.field(target, "__uid")), id = G.text(G.field(skill, "kind"));
+        if (!valid(from) || !valid(to) || id == "") return;
+        // DamageResult.toInfo uses this same classification for DamageInfo.attack.
+        // It disambiguates a weapon swing from a skill hitting the same target.
+        if (!heal && !baseAttack.exists(id)) {
+            var inf = G.field(skill, "inf");
+            if (inf != null) baseAttack[id] = G.staticCall("HSkill", "isBaseAttack", [inf]) == true;
+        }
+        if (hits.length >= LIMIT) hits.shift();
+        hits.push({time:now, source:from, target:to, heal:heal, attack:heal ? null : baseAttack[id], id:id});
+    }
+
+    public static function apply(display:Dynamic, config:MoreSettingsConfig, heal:Bool = false, ?now:Float):Void {
+        if (enabled(config) && display != null) request(display, G.field(display, "dmg"), heal, false, now);
+    }
+
+    public static function applyHealingFeed(row:Dynamic, damage:Dynamic, config:MoreSettingsConfig, ?now:Float):Void {
+        if (enabled(config) && row != null) request(row, damage, true, true, now);
+    }
+
+    static function request(object:Dynamic, damage:Dynamic, heal:Bool, feed:Bool, now:Null<Float>):Void {
+        var id = G.text(G.field(damage, "skill"));
+        if (id != "") { decorate(object, feed, id); return; }
+        // December's display RPC sets target before building the UI. The wire
+        // format carries source but omits skill. Keep both weak IDs lossless.
+        var from = G.text(G.field(damage, "source")), to = G.text(G.field(damage, "target"));
+        if (!valid(from) || !valid(to)) return;
+        if (numbers.length >= LIMIT) numbers.shift();
+        numbers.push({time:now == null ? haxe.Timer.stamp() : now, source:from, target:to, heal:heal, attack:heal ? null : G.field(damage, "attack"), object:object, feed:feed});
+    }
+
+    public static function flush(now:Float):Void {
+        // Wait for either native arrival order, including overlapping skills.
+        // One hit effect can decorate at most one number.
+        while (numbers.length != 0 && now - numbers[0].time >= MATCH_WINDOW) {
+            var n = numbers.shift(), match:IconHit = null;
+            for (h in hits) {
+                if (h.heal != n.heal || h.source != n.source || h.target != n.target
+                    || (h.attack != null && n.attack != null && h.attack != n.attack)
+                    || Math.abs(h.time - n.time) > MATCH_WINDOW) continue;
+                if (match != null && match.id != h.id) { match = null; break; }
+                if (match == null || Math.abs(h.time - n.time) < Math.abs(match.time - n.time)) match = h;
+            }
+            if (match == null) continue;
+            hits.remove(match);
+            if (G.field(n.object, "parent") != null) decorate(n.object, n.feed, match.id);
+        }
+        // A number can arrive one window after its FX and wait one more to resolve.
+        while (hits.length != 0 && now - hits[0].time > 2 * MATCH_WINDOW) hits.shift();
+    }
+
+    static function decorate(object:Dynamic, feed:Bool, id:String):Void {
+        var tile = tileFor(id);
+        if (tile == null) return;
+        if (feed) decorateFeed(object, tile); else decorateDisplay(object, tile);
+    }
+
+    static function decorateDisplay(display:Dynamic, tile:Dynamic):Void {
         var counter = G.field(display, "counter");
         var parent = G.field(counter, "parent");
         var dom = G.field(display, "dom");
         if (parent == null || dom == null) return;
 
-        var tile = tileFor(G.field(display, "dmg"));
-        if (tile == null) return;
         // The December display has no iconBmp field. The named child belongs
         // to the number's own flow, so disposal and animation stay native.
         var bitmap:Dynamic = null;
@@ -31,8 +103,7 @@ class DamageSkillIcons {
 
     static inline var ICON_NAME = "moreSettingsSkillIcon";
 
-    public static function applyHealingFeed(row:Dynamic, damage:Dynamic, config:MoreSettingsConfig):Void {
-        if (row == null || !config.showSkillIconNextToDamageNumber || config.damageNumberLimit == "None") return;
+    static function decorateFeed(row:Dynamic, tile:Dynamic):Void {
         var counter:Dynamic = null;
         var bitmap:Dynamic = null;
         var count = G.integer(G.call("h2d.Object", "get_numChildren", row));
@@ -42,8 +113,7 @@ class DamageSkillIcons {
             if (G.field(child, "name") == ICON_NAME) bitmap = child;
         }
         if (counter == null) return;
-        var tile = tileFor(damage);
-        if (tile == null || tile == G.field(bitmap, "tile")) return;
+        if (tile == G.field(bitmap, "tile")) return;
         bitmap = attach(bitmap, G.field(counter, "parent"), G.field(row, "dom"), tile);
         G.call("domkit.Properties", "initStyle", G.field(bitmap, "dom"), ["margin-right", 4]);
     }
@@ -68,9 +138,7 @@ class DamageSkillIcons {
         return bitmap;
     }
 
-    static function tileFor(damage:Dynamic):Dynamic {
-        var id = G.text(G.field(damage, "skill"));
-        if (id == "") return null;
+    static function tileFor(id:String):Dynamic {
         if (tiles.exists(id)) return tiles[id];
         return skillTile(definition(id));
     }
@@ -106,6 +174,7 @@ class DamageSkillIcons {
 
     public static function clear():Void {
         // Textures belong to the game; dropping wrappers must not dispose them.
-        tiles = [];
+        tiles = []; baseAttack = [];
+        numbers.resize(0); hits.resize(0);
     }
 }

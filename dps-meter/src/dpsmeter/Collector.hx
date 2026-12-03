@@ -12,12 +12,6 @@ class Collector {
     var config:MeterSettings;
     var hero:Dynamic;
     var layer:Dynamic;
-    static inline var DEBUG_QUIET_SECONDS = 3.;
-    var lastTransport:Float = -1;
-    var allyVisuals = 0;
-    var allyPackets = 0;
-    var selfPackets = 0;
-    var unresolvedPackets = 0;
     var lastRoster:Float = -1;
     var lastGroupSeen:Float = -1;
     var groupMembers:Map<String, Bool> = [];
@@ -47,7 +41,6 @@ class Collector {
             if (timeline != null) try timeline.damage(target, hit, now) catch (error:Dynamic) timeline.report(error);
             try damage(target, hit, now) catch (_:Dynamic) interruptRecording();
         });
-        if (config.debug) frames.observe = observeDamageTransport;
         this.timeline = timeline;
         if (timeline != null) timeline.partyActor = partyActor;
         if (timeline != null) healingCapture.onRecorded = e -> {
@@ -67,7 +60,6 @@ class Collector {
         if (changed) {
             healingCapture.flush(now, true);
             model.reset(now); hero = nextHero; layer = nextLayer;
-            flushDamageTransport(now, true);
             groupMembers = []; lastGroupSeen = -1; lastRoster = -1;
             profileRefresh = []; profileWeapons = [];
             phrixes = null;
@@ -86,7 +78,6 @@ class Collector {
         if (hero == null) return;
         if (now - lastRoster < 0.25) return;
         lastRoster = now;
-        if (config.debug) flushDamageTransport(now);
         var mine = profile(hero);
         if (mine == null) return;
         model.me = mine.uid;
@@ -298,10 +289,7 @@ class Collector {
     }
     public function combatExit(uid:String, now:Float):Void {
         frames.flush(now, true);
-        if (uid == model.me) {
-            flushDamageTransport(now, true);
-            refreshPhrixes(now);
-        }
+        if (uid == model.me) refreshPhrixes(now);
         else if (model.inCombat || model.current == null || !model.party.exists(uid)) return;
         // A phase/death update can arrive between roster polls and this RPC.
         if (model.dungeonBoss != null) refreshDungeonBoss(G.field(layer, "isRift") == true);
@@ -527,27 +515,6 @@ class Collector {
         if (G.field(layer, "isRift") != true
             && (G.field(mine, "group") == null || G.call("st.Player", "isSameGroup", mine, [other, null]) != true)) return false;
         return true;
-    }
-
-    // The observer can stay out of combat for the whole fight. Report after a
-    // quiet period as well as on personal combat exit, and never replay a batch.
-    function flushDamageTransport(now:Float, force:Bool = false):Void {
-        if (lastTransport < 0 || !force && now - lastTransport < DEBUG_QUIET_SECONDS) return;
-        if (config.debug)
-            trace('[DPS Meter] Damage transport: ally hit effects=$allyVisuals, exact ally packets=$allyPackets, exact self packets=$selfPackets, unresolved packets=$unresolvedPackets');
-        lastTransport = -1;
-        allyVisuals = allyPackets = selfPackets = unresolvedPackets = 0;
-    }
-
-    function observeDamageTransport(exact:Bool, unit:Dynamic, fallback:String, skill:Dynamic, now:Float):Void {
-        var owner = NativeHealing.owner(unit, skill).source;
-        var uid = G.uid(owner);
-        if (uid == "" || uid == "0") uid = fallback;
-        if (model.me != "" && uid == model.me) { if (!exact) return; selfPackets++; }
-        else if (partyActor(owner, uid)) { if (exact) allyPackets++; else allyVisuals++; }
-        else if (exact && owner == null) unresolvedPackets++;
-        else return;
-        lastTransport = now;
     }
 
     public function damage(target:Dynamic, damage:DisplayHit, now:Float):Void {

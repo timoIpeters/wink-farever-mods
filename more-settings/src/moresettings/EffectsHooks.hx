@@ -94,6 +94,7 @@ class EffectsHooks {
     }
     @:hlx.prefix(ent.Unit.playHitHealFX)
     static function healBefore(instance:Dynamic, hitData:Dynamic):HlxPrefixResult<Dynamic> {
+        MoreSettingsMod.noteSkillIconHit(instance, hitData, true);
         AllyEffects.pushSkill(gamecompat.HitSkill.read(hitData, G.field)); return Continue;
     }
     @:hlx.postfix(ent.Unit.playHitHealFX)

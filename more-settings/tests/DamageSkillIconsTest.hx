@@ -14,7 +14,58 @@ class DamageSkillIconsTest {
         var parent:Dynamic = {children:[]};
         var counter:Dynamic = {parent:parent, text:"1,234", nativeType:"ui.comp.FmtText", filter:{gradient:true}};
         parent.children.push(counter);
-        return {dmg:{skill:id}, counter:counter, dom:{contentRoot:{obj:parent}}};
+        return {parent:{}, dmg:{skill:id}, counter:counter, dom:{contentRoot:{obj:parent}}};
+    }
+
+    static function network(config:moresettings.SettingsData.MoreSettingsConfig, tile:Dynamic):Void {
+        // The receiver fills target; the actual DamageInfo serialization omits skill.
+        var source = "9007199254740993", target = "748", other = "9007199254740992";
+        function number():Dynamic {
+            var d = display(null);
+            d.dmg = {source:source, target:target, amount:35., critical:false, attack:false};
+            return d;
+        }
+        function hit(at:Float, id:String, from:String, to:String, heal:Bool = false) {
+            DamageSkillIcons.hit({__uid:to}, {instigator:{__uid:from}, skill:{kind:id, inf:{baseAttack:id == "Swing"}}}, heal, at);
+        }
+        for (fxFirst in [true,false]) {
+            var d = number();
+            if (fxFirst) hit(1., "Hit", source, target);
+            DamageSkillIcons.apply(d, config, false, 1.03);
+            if (!fxFirst) hit(1.06, "Hit", source, target);
+            hit(1.04, "Other", other, target); hit(1.05, "Other", source, "749");
+            hit(1.06, "Other", source, target, true);
+            hit(1.07, "Swing", source, target);
+            var next = number(); DamageSkillIcons.apply(next, config, false, 1.09);
+            DamageSkillIcons.flush(1.2);
+            eq(d.counter.parent.children[0].tile, tile, "matches both arrival orders by source, target, attack flag and damage/heal");
+            eq(Reflect.hasField(d.dmg,"skill"), false, "does not modify the native packet");
+            DamageSkillIcons.flush(1.4);
+            eq(next.counter.parent.children.length, 1, "one hit effect does not label two numbers");
+            eq(DamageSkillIcons.hasWork(), false, "expired effects and widgets are released");
+        }
+        var mixed = number();
+        hit(2., "Hit", source, target); hit(2.01, "Other", source, target);
+        DamageSkillIcons.apply(mixed, config, false, 2.02); DamageSkillIcons.flush(2.2);
+        eq(mixed.counter.parent.children.length, 1, "conflicting skills leave the number alone");
+        var late = number(); DamageSkillIcons.apply(late, config, false, 3.);
+        hit(3.2, "Hit", source, target); DamageSkillIcons.flush(3.4);
+        eq(late.counter.parent.children.length, 1, "late FX cannot label an old number");
+        var expired = number(); DamageSkillIcons.apply(expired, config, false, 4.);
+        hit(4.04, "Hit", source, target); expired.parent = null; DamageSkillIcons.flush(4.2);
+        eq(expired.counter.parent.children.length, 1, "an already removed number is never decorated");
+        var row:Dynamic = {children:[], parent:{}};
+        row.dom = {obj:row, contentRoot:{obj:row}, classes:["heal"]};
+        row.children.push({nativeType:"ui.comp.FmtText", parent:row});
+        DamageSkillIcons.applyHealingFeed(row, number().dmg, config, 5.);
+        hit(5.02, "Hit", source, target, true); DamageSkillIcons.flush(5.2);
+        eq(row.children[0].tile, tile, "incoming heal feed uses the heal's own effect");
+        var heal = number(); hit(6., "Hit", source, target, true);
+        DamageSkillIcons.apply(heal, config, true, 6.04); DamageSkillIcons.flush(6.2);
+        eq(heal.counter.parent.children[0].tile, tile, "floating heal matches in the other order");
+        hit(7., "Hit", source, target); var closed = number(); DamageSkillIcons.apply(closed, config, false, 7.01);
+        DamageSkillIcons.clear(); DamageSkillIcons.flush(7.3);
+        eq(closed.counter.parent.children.length, 1, "config/scene cleanup forgets pending displays");
     }
 
     static function main():Void {
@@ -71,6 +122,7 @@ class DamageSkillIconsTest {
         config.damageNumberLimit = "Max";
         var next = display("Hit"); DamageSkillIcons.apply(next,config);
         eq(next.counter.parent.children[0].tile != tile,true,"new scene gets a fresh tile wrapper");
+        network(config, next.counter.parent.children[0].tile);
         trace('Damage skill icons: $checks checks passed');
     }
 }

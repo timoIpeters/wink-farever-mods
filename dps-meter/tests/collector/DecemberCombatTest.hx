@@ -6,7 +6,7 @@ class DecemberCombatTest {
     static var checks = 0;
     static function check(ok:Bool, why:String):Void { checks++; if (!ok) throw why; }
     static function main():Void {
-        var settings = MeterConfig.defaults(); settings.debug = true;
+        var settings = MeterConfig.defaults();
         var c = new Collector(settings), layer:Dynamic = {isRift:false};
         var me:Dynamic = {__uid:"9007199254740993", name:"First", player:{isMe:true}, layer:layer};
         var ally:Dynamic = {__uid:"9007199254740992", name:"Second", player:{isMe:false}, layer:layer};
@@ -38,10 +38,9 @@ class DecemberCombatTest {
         c.frames.packet(boss, packet(me, 9), 4.5); c.frames.flush(4.5);
         check(mine.skills["Unknown damage"].hits == 2 && mine.damage == 46,
             "Ambiguous or expired FX leave the exact amount unattributed to a skill");
-        var previousDamage = theirs.damage, previousVisuals = c.allyVisuals;
+        var previousDamage = theirs.damage;
         c.frames.visual(boss, {skill:b}, 4.8); c.frames.flush(4.95);
-        check(c.allyVisuals == previousVisuals + 1 && c.allyPackets == 1 && c.selfPackets == 3
-            && theirs.damage == previousDamage, "Trace distinguishes a remote effect from an exact packet; FX never invents damage");
+        check(theirs.damage == previousDamage, "An ally hit effect alone never adds damage");
         var before = mine.hits;
         var dodge = packet(me, 150); dodge.blocker = "DamageDodge";
         c.frames.packet(boss, dodge, 5); c.frames.flush(5);
@@ -63,18 +62,6 @@ class DecemberCombatTest {
         check(c.model.history.length == 1 && c.model.history[0].outcome == "Victory"
             && c.model.history[0].players[G.uid(me)].damage == 50 && mine.kills == 0,
             "Death before the last amount keeps one fight, without assigning a killer");
-        // Observe a separate, ally-only burst without calling combatEnter/Exit.
-        c.flushDamageTransport(12, true);
-        var messages:Array<String> = [], previousTrace = haxe.Log.trace;
-        haxe.Log.trace = function(v:Dynamic, ?info:haxe.PosInfos):Void { messages.push(Std.string(v)); };
-        c.frames.visual(boss, {skill:b}, 15.); c.frames.visual(boss, {skill:b}, 16.);
-        c.update({hero:me}, 18.8);
-        check(messages.length == 0, "Idle timer starts at the last counted observation");
-        c.update({hero:me}, 19.2);
-        c.update({hero:me}, 23.); c.flushDamageTransport(24., true);
-        haxe.Log.trace = previousTrace;
-        check(messages.length == 1 && messages[0].indexOf("ally hit effects=2, exact ally packets=0, exact self packets=0") >= 0,
-            "Ally-only diagnostics print once, with no personal combat exit or invented amount");
         var r:Dynamic = {gameVersion:"0.4.0.34420", gameBranch:"MAIN", dpsMeterVersion:"dev+abc",
             recordingComplete:true, outcome:"Victory", id:"x", category:"Boss Dungeons", bossKind:"Boss"};
         check(!FareverlyContract.candidate(r), "This client compatibility build cannot upload test captures");

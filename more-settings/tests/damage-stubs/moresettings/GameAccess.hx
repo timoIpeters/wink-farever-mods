@@ -53,6 +53,7 @@ class GameAccess {
             (cast parent.children:Array<Dynamic>).push(icon);
             return dom;
         }
+        if (type == "HSkill" && name == "isBaseAttack") return args[0].baseAttack;
         if (type == "HSkill" && name == "isMagic") return args[0] == "Fire";
         if (type == "HSkill" && name == "getSkillRef") return skillRefs[args[0]];
         if (type == "ui.BaseUI" && name == "getTile") { tileLoads++; return field(args[0], "tile"); }
@@ -64,6 +65,7 @@ class GameAccess {
         throw "Unexpected static call: " + type + "." + name;
     }
     public static function call(type:String, name:String, o:Dynamic, ?args:Array<Dynamic>):Dynamic {
+        if (type == "st.skill.ScriptHitData" && name == "get_source") return o.instigator;
         if (type == "h2d.Flow" && name == "addChildAt") {
             var child:Dynamic = args[0];
             if (child.parent != null) (cast child.parent.children:Array<Dynamic>).remove(child);

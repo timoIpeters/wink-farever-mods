@@ -50,6 +50,7 @@ class MoreSettingsMod {
         Bus.subscribe("better-mod-settings/config-changed/" + HlxRuntime.moduleName(), (_:Dynamic) -> {
             config = ModConfig.load(HlxRuntime.moduleName(), config);
             SettingsData.normalize(config);
+            if (!DamageSkillIcons.enabled(config)) DamageSkillIcons.clear();
             BossHealth.enabled = config.showBossHealth;
             PerformanceHooks.enabled = config.performanceOptimization;
             BeeEffects.configure(VisualLimit.bees.count(config.beeVisualLimit));
@@ -96,6 +97,17 @@ class MoreSettingsMod {
     @:hlx.postfix(ui.comp.AttributeBar.init)
     static function afterAttributeBarInit(instance:Dynamic, result:Void):Void {
         try MinionHealthBars.attachLifetime(instance) catch (e:Dynamic) MinionHealthBars.report(e);
+    }
+
+    @:hlx.prefix(ent.Unit.playHitDamage)
+    static function skillIconDamageHit(instance:Dynamic, data:Dynamic):HlxPrefixResult<Void> {
+        noteSkillIconHit(instance, data, false);
+        return Continue;
+    }
+
+    public static function noteSkillIconHit(target:Dynamic, data:Dynamic, healing:Bool):Void {
+        if (DamageSkillIcons.enabled(config))
+            try DamageSkillIcons.hit(target, data, healing, haxe.Timer.stamp()) catch (error:Dynamic) damageNumberError(error);
     }
 
     @:hlx.prefix(ui.comp.DamageDisplay.display)
@@ -168,7 +180,7 @@ class MoreSettingsMod {
 
     @:hlx.postfix(ui.comp.HealDisplay.init)
     static function afterHealDisplayInit(instance:Dynamic, result:Void):Void {
-        try DamageSkillIcons.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
+        try DamageSkillIcons.apply(instance, config, true) catch (error:Dynamic) damageNumberError(error);
         try FancyDamageNumbers.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
         try DamageNumberAppearance.apply(instance, config) catch (error:Dynamic) damageNumberError(error);
     }
@@ -351,6 +363,8 @@ class MoreSettingsMod {
 
     @:hlx.postfix(GameApp.update)
     static function afterUpdate(instance:Dynamic, dt:Float, result:Void):Void {
+        if (DamageSkillIcons.hasWork())
+            try DamageSkillIcons.flush(haxe.Timer.stamp()) catch (error:Dynamic) damageNumberError(error);
         try ObviousSkillProcs.update(instance, dt) catch (error:Dynamic) ObviousSkillProcs.report(error);
     }
 

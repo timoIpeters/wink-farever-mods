@@ -13,8 +13,6 @@ class DamageFrames {
     var amounts:Array<Amount> = [];
     var visuals:Array<Visual> = [];
     var record:(Dynamic, DisplayHit, Float)->Void;
-    /** Optional development diagnostic. Never turns a visual into a damage event. */
-    public var observe:(Bool, Dynamic, String, Dynamic, Float)->Void;
     public function new(record:(Dynamic, DisplayHit, Float)->Void) this.record = record;
     public function clear():Void {
         amounts.resize(0); visuals.resize(0);
@@ -22,14 +20,12 @@ class DamageFrames {
     public function packet(target:Dynamic, hit:DisplayHit, now:Float):Void {
         if (amounts.length >= LIMIT) flush(now);
         amounts.push({time:now, target:target, hit:hit});
-        if (observe != null) try observe(true, hit.source, hit.sourceId, hit.skill, now) catch (_:Dynamic) {}
     }
     public function visual(target:Dynamic, data:Dynamic, now:Float):Void {
         var skill = G.field(data, "skill");
         if (skill == null) return;
         var unit = G.call("st.skill.ScriptHitData", "get_source", data);
         var source = G.uid(unit);
-        if (observe != null) try observe(false, unit, source, skill, now) catch (_:Dynamic) {}
         if (source == "" || source == "0") return;
         if (visuals.length >= LIMIT) visuals.shift();
         visuals.push({time:now, target:target, source:source, id:G.text(G.field(skill, "kind")), skill:skill});
