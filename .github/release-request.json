@@ -1,7 +1,7 @@
 {
-  "project": "trade-and-marketplace",
-  "version": "1.4.6",
-  "commit": "b7198357b3d35794b4a06658c3ff651833b7daa5",
-  "notes": "Performance improvements",
+  "project": "minimap",
+  "version": "2.4.4",
+  "commit": "f0fb4c2d6e58dd6604d7c124035ab0d070f2544a",
+  "notes": "Fixed an issue where regular Crystalflopper critters appeared as sparkling critters\nFixed an issue where markers would move unexpectedly when the player moves far away from them",
   "dry_run": false
 }
