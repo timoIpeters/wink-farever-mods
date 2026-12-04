@@ -112,7 +112,7 @@ class GameAccess {
             return globals["activity:" + args[0]];
         }
         if (type == "HElement" && name == "all") { elementScans++; return globals["elements"]; }
-        if (type == "ui.win.MapWindow" && name == "getZoneRedOrbs") return [];
+        if (type == "ui.win.MapWindow" && name == "getZoneRedOrbs") return globals["orbTargets"];
         if (type == "HElement" && name == "getDialogGoals") return field(args[0], "testGoals");
         if (type == "HActivity" && name == "getPos") return args[0].position;
         if (type == "hxd.res.DefaultFont" && name == "get") return {size: 14};

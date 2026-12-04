@@ -57,29 +57,25 @@ class ChestMarkers {
             }
             parent = G.field(parent, "parent");
         }
-        var matrix = G.call("hrt.prefab.Object3D", "getAbsPos", prefab, [true]);
-        if (matrix == null) return;
-        add(inf, G.number(G.field(matrix, "_41"), Math.NaN), G.number(G.field(matrix, "_42"), Math.NaN),
-            G.number(G.field(matrix, "_43"), Math.NaN));
+        add(inf, WorldElementPosition.fromPrefab(kind(inf), inf, prefab));
     }
 
-    public function acceptLive(element:Dynamic):Bool {
-        var inf = G.field(element, "inf"), id = G.text(G.field(inf, "id"), G.text(G.field(element, "kind")));
-        if (!isWorldChest(inf)) return false;
-        if (activityChests.exists(id)) return false;
+    public function livePoint(element:Dynamic, id:String):Null<MapPoint> {
+        var inf = G.field(element, "inf");
+        if (!isWorldChest(inf)) return null;
+        if (activityChests.exists(id)) return null;
         // Native getActivity follows all parents and the layer's main activity.
         // Check before the cache: an already indexed chest can turn out to be
         // an activity reward when its live entity arrives.
         if (G.call("st.State", "getActivity", element) != null) {
             excludeActivity(id);
-            return false;
+            return null;
         }
-        if (world.exists(id) || !available(inf)) return true;
-        // Native HElement clears a prefab after spawning it. Retain positions
-        // of those already-loaded world chests before they leave streaming range.
-        add(inf, G.number(G.field(element, "posx"), Math.NaN), G.number(G.field(element, "posy"), Math.NaN),
-            G.number(G.field(element, "posz"), Math.NaN));
-        return true;
+        var chest = world[id];
+        var point:MapPoint = chest == null ? {kind:kind(inf), inf:inf, x:Math.NaN, y:Math.NaN, z:Math.NaN} : chest.point;
+        WorldElementPosition.observe(point, element);
+        if (chest == null && available(inf)) add(inf, point);
+        return point;
     }
 
     function excludeActivity(id:String):Void {
@@ -95,13 +91,13 @@ class ChestMarkers {
             && NpcMarkers.availableDefinition(inf);
     }
 
-    function add(inf:Dynamic, x:Float, y:Float, z:Float):Void {
+    function add(inf:Dynamic, point:MapPoint):Void {
         var id = G.text(G.field(inf, "id"));
-        if (id == "" || !Math.isFinite(x) || !Math.isFinite(y)) return;
+        if (id == "" || !Math.isFinite(point.x) || !Math.isFinite(point.y)) return;
         var props = G.field(inf, "props"), states:Map<String, Int> = [];
         for (state in G.array(G.field(inf, "states")))
             states[G.text(G.field(state, "state"))] = G.integer(G.field(state, "flags"));
-        world[id] = {id:id, point:{kind:kind(inf), inf:inf, x:x, y:y, z:z}, states:states,
+        world[id] = {id:id, point:point, states:states,
             resetTimer:G.integer(G.field(props, "resetTimer")),
             personal:(G.integer(G.field(props, "flags")) & 2) != 0, heroic:G.field(props, "heroic")};
     }
@@ -114,8 +110,8 @@ class ChestMarkers {
         var personalStates = G.field(G.field(player, "playerContext"), "elements");
         var heroic = G.integer(G.field(G.field(layer, "config"), "difficulty")) == 2;
         for (chest in world) {
-            var point = chest.point, dx = point.x - x, dy = point.y - y;
-            if (live.exists(chest.id) || dx * dx + dy * dy > radius * radius) continue;
+            var point = chest.point;
+            if (live.exists(chest.id) || !MinimapGeometry.near(point.x, point.y, x, y, radius)) continue;
             if (chest.heroic != null && chest.heroic != heroic) continue;
             if (!NpcMarkers.eventVisible(point.inf, G.field(layer, "worldEvents"), events)) continue;
             var state = chest.personal && personalStates != null

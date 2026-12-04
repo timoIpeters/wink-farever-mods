@@ -2,6 +2,7 @@ package minimap;
 
 import gamecompat.GameEnum;
 import minimap.GameAccess as G;
+import minimap.MinimapGeometry.near;
 import minimap.MinimapSettings;
 import minimap.MarkerDetails.MarkerHover;
 import minimap.RiftMarkers.RiftPoint;
@@ -153,8 +154,9 @@ class MinimapMarkers {
         var now = haxe.Timer.stamp();
         var nextLayer = G.field(hero, "layer");
         var nextMarkerScale = config.markerScale / 100 * sizeMultiplier;
+        var layerChanged = layer != nextLayer;
         var changed = previousConfig != config || previousRadius != radius
-            || lastHero != hero || layer != nextLayer || markerScale != nextMarkerScale;
+            || lastHero != hero || layerChanged || markerScale != nextMarkerScale;
         if (!changed && now < nextRefresh) {
             // Smooth big-map zoom changes transforms, not the 5 Hz world scan.
             if (viewport != null && (viewportDirty || previousScale != scale)) {
@@ -170,7 +172,7 @@ class MinimapMarkers {
         heroHeight = G.number(G.field(hero, "posz"), Math.NaN);
         try {
             #if farever_perf var sampleStart=haxe.Timer.stamp(); #end
-            refreshLandmarks();
+            refreshLandmarks(layerChanged);
             discovery.sample(hero);
             var points = collect(hero, config, x, y, radius + 12 * markerScale / scale);
             if (pointFilter != null) {
@@ -314,12 +316,12 @@ class MinimapMarkers {
         if (riftArrow != null) G.call("h2d.Object", "set_visible", riftArrow, [visible]);
     }
 
-    function refreshLandmarks():Void {
+    function refreshLandmarks(layerChanged:Bool):Void {
         // HElement is also the native MapWindow's landmark source. Rebuild only
         // if those lists change; never traverse level prefabs on every refresh.
         var changed = false;
         var allElements = G.current("HElement", "allElements");
-        if (stationSource != allElements) {
+        if (layerChanged || stationSource != allElements) {
             stationSource = allElements;
             stationDefinitions = [];
             soulstoneDefinitions = [];
@@ -345,12 +347,8 @@ class MinimapMarkers {
                     var id = G.text(Type.enumParameters(target)[0]);
                     var definition = G.call("haxe.ds.StringMap", "get", allElements, [id]);
                     if (G.text(G.field(definition, "mapId")) != level) continue;
-                    var prefab = G.field(definition, "prefab");
-                    if (prefab == null) continue;
-                    var matrix = G.call("hrt.prefab.Object3D", "getAbsPos", prefab, [true]);
-                    secretOrbs[id] = {kind: "secretOrb", inf: G.field(definition, "inf"),
-                        x: G.number(G.field(matrix, "_41")), y: G.number(G.field(matrix, "_42")),
-                        z: G.number(G.field(matrix, "_43"), Math.NaN)};
+                    secretOrbs[id] = WorldElementPosition.fromPrefab("secretOrb", G.field(definition, "inf"),
+                        G.field(definition, "prefab"));
                 }
             }
             changed = true;
@@ -416,8 +414,9 @@ class MinimapMarkers {
             if (!nearby && (kind == "player" ? !partyMember : !config.sparklingCompanionAlerts)) continue;
             var inf = kind == "enemy" ? G.field(unit, "inf") : null;
             var flags = G.integer(G.field(inf, "flags"));
-            var sparkling = (flags & (1 << 22)) != 0;
             var companion = G.text(G.field(inf, "type")) == "Critter";
+            var pet = companion ? G.text(G.field(unit, "kind"), G.text(G.field(inf, "id"))) : "";
+            var sparkling = companion && sparklingCompanion(pet, flags);
             var alert = partyMember || (config.sparklingCompanionAlerts && companion && sparkling);
             var point:MapPoint = null;
             // Alerts scan every replicated unit, with no minimap-distance cutoff.
@@ -446,7 +445,6 @@ class MinimapMarkers {
                     if ((config.hideCollectedCompanions || alert) && collection != null) {
                         // Capture saves the exact unit kind, including its color
                         // or sparkling variant, in the account-wide collection.
-                        var pet = G.text(G.field(unit, "kind"), id);
                         if (!collected.exists(pet))
                             collected[pet] = G.call("st.player.Collection", "hasPet", collection, [pet]) == true;
                         owned = collected[pet];
@@ -478,16 +476,28 @@ class MinimapMarkers {
             points.push(point);
         }
 
-        if (config.showPlants || config.showOre || config.showNpcs || config.showChests) for (element in G.array(G.field(layer, "interactibles"))) {
+        if (config.showPlants || config.showOre || config.showNpcs || config.showChests || config.showSecretOrbs) for (element in G.array(G.field(layer, "interactibles"))) {
             if (G.field(element, "removed") == true) continue;
-            var category = family(element);
-            if (category != "gatherable" && category != "npc" && category != "chest") continue;
-            if (category == "npc" && !config.showNpcs || category == "chest" && !config.showChests
-                || category == "gatherable" && !config.showPlants && !config.showOre) continue;
-            if (category == "chest") {
-                liveChests[G.text(G.field(element, "kind"), G.text(G.field(G.field(element, "inf"), "id")))] = true;
-                if (!chests.acceptLive(element)) continue;
+            if (config.showSecretOrbs) {
+                var orb = secretOrbs[G.text(G.field(element, "kind"))];
+                if (orb != null && G.field(element, "inited") != false) WorldElementPosition.observe(orb, element);
             }
+            var category = family(element);
+            if (category == "chest" && config.showChests) {
+                // During streaming, keep using the indexed marker until the entity has initialized.
+                if (G.field(element, "inited") == false) continue;
+                var id = G.text(G.field(G.field(element, "inf"), "id"), G.text(G.field(element, "kind")));
+                liveChests[id] = true;
+                var chest = chests.livePoint(element, id);
+                if (chest == null || !near(chest.x, chest.y, x, y, radius) || player == null
+                    || G.field(element, "enabled") != true || G.call("ent.Element", "isHidden", element) == true) continue;
+                // The live state resolves player-specific completion. Locked chests still show.
+                var state = G.call("ent.Element", "getElementStateInf", element, [player]);
+                if ((G.integer(G.field(state, "flags")) & 0x29) == 0)
+                    points.push({kind:chest.kind, inf:chest.inf, x:chest.x, y:chest.y, z:chest.z, entity:element});
+                continue;
+            }
+            if (!(category == "npc" && config.showNpcs || category == "gatherable" && (config.showPlants || config.showOre))) continue;
             var px = G.number(G.field(element, "posx")), py = G.number(G.field(element, "posy"));
             if (category != "npc" && !near(px, py, x, y, radius)) continue;
             var active = G.field(element, "enabled") == true && G.call("ent.Element", "isHidden", element) != true;
@@ -498,14 +508,6 @@ class MinimapMarkers {
                 liveNpcs[key] = active ? {kind: npcKind(inf), x: px, y: py,
                     z: G.number(G.field(element, "posz"), Math.NaN), entity: element} : null;
                 if (active) NpcMarkers.updateProgress(liveNpcs[key], npcKind(inf), inf, progress, !config.hideCompletedActivities);
-            } else if (category == "chest") {
-                if (!active || player == null) continue;
-                // Player-specific completion and respawn rules are resolved by
-                // the game for ordinary world chests. Locked chests still show.
-                var state = G.call("ent.Element", "getElementStateInf", element, [player]);
-                var flags = G.integer(G.field(state, "flags"));
-                if ((flags & 0x29) == 0) points.push({kind: chests.kind(G.field(element, "inf")), x: px, y: py,
-                    z: G.number(G.field(element, "posz"), Math.NaN), entity: element});
             } else if (active) {
                 // Gatherable.consume disables the entity until its next respawn.
                 // Hit points alone are unsuitable: plants don't need mining hits.
@@ -711,8 +713,11 @@ class MinimapMarkers {
 
     static inline function family(object:Dynamic):String return G.family(object);
 
-    static function near(px:Float, py:Float, x:Float, y:Float, radius:Float):Bool
-        return Math.abs(px - x) <= radius && Math.abs(py - y) <= radius;
+    static function sparklingCompanion(pet:String, flags:Int):Bool {
+        // The collection distinguishes Crystalflopper colors by their captured unit kind.
+        if (StringTools.startsWith(pet, "Frog_Crystal_")) return pet == "Frog_Crystal_Spark";
+        return (flags & (1 << 22)) != 0;
+    }
 
     static function markerRadius(kind:String):Float return switch kind {
         case "bank", "player", "activity", "ascension", "companion", "quest": 7;

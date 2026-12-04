@@ -5,6 +5,10 @@ typedef MapEdgePoint = {x:Float, y:Float};
 /** Screen-space clipping and compass geometry, shared by both minimap shapes. */
 class MinimapGeometry {
     public static inline var FRAME_BORDER = 3;
+    /** Shared world-space bounds before the map applies its screen-space mask. */
+    public static inline function near(px:Float, py:Float, x:Float, y:Float, radius:Float):Bool
+        return Math.abs(px - x) <= radius && Math.abs(py - y) <= radius;
+
     public static function markerInView(x:Float, y:Float, size:Float, circular:Bool, radius:Float):Bool {
         var half = size / 2;
         // Sparkling pawprints have circular outlines. Count a partly clipped

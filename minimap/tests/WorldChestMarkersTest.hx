@@ -1,6 +1,8 @@
 import minimap.MinimapMarkers;
 import minimap.GameAccess as G;
 
+private enum OrbObjective { Element(id:String); }
+
 @:access(BigMapTest)
 @:access(minimap.MinimapMarkers)
 class WorldChestMarkersTest {
@@ -135,6 +137,17 @@ class WorldChestMarkersTest {
         live.hidden = false; live.posx = 90000.;
         eq(sample(), 'recipe,respawn', 'Live position outside view suppresses old prefab position');
         layer.interactibles = [];
+        eq(sample(), 'recipe,respawn', 'Streaming out does not snap a distant chest back to its prefab');
+        live.posx = 95.; live.posy = 95.; live.posz = 26.;
+        layer.interactibles = [live]; radius = 100.;
+        eq(sample(), 'vault', 'Live chest is inside the square view near its corner');
+        live.inited = false; live.posx = 0.; live.posz = 0.; live.enabled = false;
+        eq(sample(), 'vault', 'A partially initialized chest cannot hide its known location');
+        eq(markers.points[0].z, 26., 'Default spawn height cannot replace the known floor');
+        layer.interactibles = [];
+        eq(sample(), 'vault', 'Unloaded chest uses the same bounds as its live marker');
+        eq(markers.points[0].z, 26., 'Unloaded chest retains the live floor');
+        radius = 20000.;
         player.progress = {chests:new Map<String,Dynamic>()};
         eq(sample(), 'chest,personal,recipe,respawn,vault', 'Completion is resampled after character change');
         player.progress = null;
@@ -212,6 +225,48 @@ class WorldChestMarkersTest {
         G.globals['elements'] = []; G.globals['HElement.allElements'] = new Map<String,Dynamic>();
         for (element in G.array(layer.interactibles)) element.activity = {};
         eq(sample(), '', 'Native live activity ownership excludes special families without prefab parents');
+        var orb = BigMapTest.definition('orb', 10., 12., 80.);
+        var registry = ['orb'=>orb];
+        G.globals['HElement.allElements'] = registry;
+        G.globals['elements'] = [orb];
+        G.globals['orbTargets'] = [OrbObjective.Element('orb')];
+        layer.interactibles = []; progress.lockedElement = 'orb';
+        settings = BigMapTest.change(settings, 'showChests', false);
+        for (key in ['showOre','showPlants','showNpcs']) settings = BigMapTest.change(settings, key, false);
+        eq(sample(), 'orb', 'Orb visible from its prefab before streaming');
+        var liveOrb:Dynamic = {kind:'orb',inf:orb.inf,posx:15.,posy:16.,posz:6.};
+        layer.interactibles = [liveOrb]; settings = BigMapTest.change(settings, 'hideVerticallyDistantMarkers', true);
+        eq(sample(), 'orb', 'Live orb on this floor remains visible with only the orb filter enabled');
+        layer.interactibles = [];
+        eq(sample(), 'orb', 'Streaming out does not restore the prefab floor or hide the orb');
+        eq(markers.points[0].x, 15., 'Unloaded orb retains the observed position');
+        eq(markers.points[0].z, 6., 'Unloaded orb retains the observed height');
+        progress.lockedElement = null;
+        eq(sample(), '', 'Collected orb stays hidden despite its cached position');
+        orb.prefab = null; progress.lockedElement = 'orb';
+        hero.layer = Reflect.copy(layer); layer = hero.layer;
+        eq(sample(), '', 'Position from an old layer cannot leak into a new layer');
+        layer.interactibles = [liveOrb];
+        eq(sample(), 'orb', 'Objective without a prefab appears when streamed in');
+        liveOrb.posz = Math.NaN;
+        eq(sample(), 'orb', 'Missing live height does not erase a known floor');
+        eq(markers.points[0].z, 6., 'Last valid live height survives missing data');
+        layer.interactibles = []; progress.lockedElement = null;
+
+        settings = BigMapTest.change(settings, 'sparklingCompanionAlerts', true);
+        player.accountProgress = {collection:{owned:''}};
+        var pets = ['Frog_Crystal_BluePurple', 'Frog_Crystal_Blue', 'Frog_Crystal_Blue02',
+            'Frog_Crystal_Demon', 'Frog_Crystal_Green', 'Frog_Crystal_Purple', 'Frog_Crystal_Spark', 'Frog_Spark'];
+        layer.units = [for (id in pets) {family:'enemy',kind:id, posx:2.,posy:1.,posz:5.,
+            inf:{id:id,type:'Critter',flags:1 << 22,gfx:'pet'}}];
+        sample();
+        eq(markers.points.length, 8, 'All nearby collectible variants remain visible');
+        var sparkles = [for (p in markers.points) if (p.sparkling == true) G.text(G.field(p.entity,'kind'))];
+        eq(sparkles.join(','), 'Frog_Crystal_Spark,Frog_Spark', 'Only the sparkling Crystalflopper gets the ring');
+        eq(markers.alertTargets.length, 2, 'Regular colors do not generate sparkling alerts');
+        player.accountProgress.collection.owned = 'Frog_Crystal_Spark';
+        sample();
+        eq(markers.alertTargets.length, 1, 'Owned sparkling Crystalflopper no longer alerts');
         Sys.println('World chest markers: $checks checks passed.');
     }
 }
