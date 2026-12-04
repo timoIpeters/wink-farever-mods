@@ -1,7 +1,7 @@
 {
-  "project": "group-finder",
-  "version": "1.0.3",
-  "commit": "13f7753ada0f8f77899143fd9404e85f1ad77e0d",
-  "notes": "Obral Ascent compatibility update",
+  "project": "more-settings",
+  "version": "1.23.3",
+  "commit": "b7198357b3d35794b4a06658c3ff651833b7daa5",
+  "notes": "Performance improvements",
   "dry_run": false
 }
