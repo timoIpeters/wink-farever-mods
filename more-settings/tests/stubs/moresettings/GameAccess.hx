@@ -45,7 +45,11 @@ class GameAccess {
             throw "Unexpected bound native call: " + type + "." + name;
         };
     }
-    public static function field(o:Dynamic, name:String):Dynamic return o == null ? null : Reflect.field(o, name);
+    public static var ownerReads = 0;
+    public static function field(o:Dynamic, name:String):Dynamic {
+        if (name == "ownerPlayer") ownerReads++;
+        return o == null ? null : Reflect.field(o, name);
+    }
     public static function set(o:Dynamic, name:String, value:Dynamic):Void if (o != null) Reflect.setField(o, name, value);
     public static function text(v:Dynamic, fallback:String = ""):String return v == null ? fallback : Std.string(v);
     public static function number(v:Dynamic, fallback:Float = 0):Float {

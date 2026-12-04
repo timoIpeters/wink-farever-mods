@@ -51,7 +51,9 @@ class DiagnosticHooks {
     @:hlx.prefix(h3d.scene.Renderer.process)
     static function beforePasses(instance:Dynamic, passes:Dynamic):HlxPrefixResult<Void> {
         StallMetrics.sceneMark("renderer-setup");
-        StallMetrics.begin(M.RENDER_PASSES); return Continue;
+        StallMetrics.begin(M.RENDER_PASSES);
+        AllyEffects.filterModelPasses(passes);
+        return Continue;
     }
     @:hlx.postfix(h3d.scene.Renderer.process)
     static function afterPasses(instance:Dynamic, passes:Dynamic, result:Void):Void {

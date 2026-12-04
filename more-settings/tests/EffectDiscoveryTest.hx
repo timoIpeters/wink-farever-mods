@@ -74,7 +74,10 @@ class EffectDiscoveryTest {
         bind(skill(friend, []), last);
         var created = fx(); bind(attack, created);
         eq(hidden(created), true, "creation hooks filter immediately during a pending sweep");
+        @:privateAccess AllyEffects.nextAdoption = -1;
         drain(app);
+        AllyEffects.update(app);
+        eq(@:privateAccess AllyEffects.discovery == null, true, "a long sweep gets an idle interval after finishing");
         eq(hidden(effects[0]), true, "already-running own effect adopted");
         eq(hidden(effects[998]), true, "end of large array eventually adopted");
         eq(hidden(last), false, "old sweep cannot overwrite a newly bound pooled caster");
@@ -189,6 +192,57 @@ class EffectDiscoveryTest {
         AllyEffects.dispose();
     }
 
+    static function overworldFiltering():Void {
+        var config = SettingsData.defaults();
+        config.overworldHideAllyAttacks = true; config.overworldHideAllyBuffs = true;
+        config.riftHideAllies = true;
+        var layer:Dynamic = {isRift:false, config:{mapId:"World/Test"}, units:[], areas:[], entities:[]};
+        var self = player(layer, true), friend = player(layer, false);
+        var app:Dynamic = {hero:self};
+        AllyEffects.dispose(); AllyEffects.configure(config); AllyEffects.update(app);
+        var attack = fx(), buff = fx(), mine = fx();
+        bind(skill(friend, []), attack); bind(skill(friend, [], true), buff); bind(skill(self, []), mine);
+        AllyEffects.update(app);
+        G.ownerReads = 0;
+        for (_ in 0...150) if (!hidden(attack) || !hidden(buff)) throw "lost allied FX suppression";
+        eq(G.ownerReads, 1, "300 allied FX checks read the caster ownership once per frame");
+        eq(hidden(mine), false, "local player's attack stays visible");
+        friend.enemy = true; AllyEffects.update(app);
+        eq(hidden(attack), false, "duel opponents' existing attacks become visible next frame");
+
+        var scenery = {}, attachedFx = {};
+        var mesh:Dynamic = {types:["h3d.scene.Mesh"], children:[]};
+        friend.unitView.children = [mesh]; layer.units = [self, friend];
+        // Use typed nodes: the real game's fields are native object references.
+        var tail = new PassNode(mesh), keep2 = new PassNode(attachedFx, tail);
+        var middle = new PassNode(mesh, keep2), keep1 = new PassNode(scenery, middle);
+        var head = new PassNode(mesh, new PassNode(mesh, keep1));
+        var allHidden = new PassList(new PassNode(mesh, new PassNode(mesh)));
+        var mixed = new PassList(head);
+        var groups = [{passes:mixed}, {passes:allHidden}, {passes:new PassList(null)}];
+        G.discoveryReads = 0;
+        AllyEffects.filterModelPasses(groups);
+        eq(G.discoveryReads, 0, "overworld leaves entire native queue untouched even with rift model hiding on");
+        eq(mixed.current, head, "model visibility is independent of allied FX suppression");
+
+        layer.isRift = true; sweep(app);
+        G.discoveryReads = 0;
+        AllyEffects.filterModelPasses(groups);
+        eq(G.discoveryReads, 0, "rift with no friendly models skips the queues too");
+        friend.enemy = false; sweep(app);
+        AllyEffects.filterModelPasses(groups);
+        eq(mixed.current, keep1, "consecutive hidden passes at the head are removed");
+        eq(keep1.next, keep2, "scenery and independent attached FX remain in native order");
+        eq(keep2.next, null, "hidden tail removed");
+        eq(allHidden.current, null, "an entirely hidden pass group renders nothing");
+        eq(keep1.nextAlloc, middle, "native allocation chain is undisturbed");
+        layer.isRift = false; sweep(app);
+        mixed.current = head; G.discoveryReads = 0;
+        AllyEffects.filterModelPasses(groups);
+        eq(G.discoveryReads, 0, "leaving a rift immediately restores the overworld fast path");
+        AllyEffects.dispose();
+    }
+
     static function rendererCleanup():Void {
         var config = SettingsData.defaults(); config.riftHideOwnAttacks = true;
         var layer:Dynamic = {isRift:true, config:{mapId:"World/Test"}, units:[], areas:[], entities:[]};
@@ -251,7 +305,21 @@ class EffectDiscoveryTest {
     }
 
     static function main():Void {
-        lazyArrays(); discoveryAndReuse(); aimingPreviews(); incrementalModels(); rendererCleanup(); independentModelRefresh();
+        lazyArrays(); discoveryAndReuse(); aimingPreviews(); incrementalModels(); overworldFiltering(); rendererCleanup(); independentModelRefresh();
         Sys.println('Incremental VFX discovery: $checks checks passed.');
     }
+}
+
+private class PassNode {
+    public var obj:Dynamic;
+    public var next:PassNode;
+    public var nextAlloc:PassNode;
+    public function new(obj:Dynamic, ?next:PassNode) {
+        this.obj = obj; this.next = next; nextAlloc = next;
+    }
+}
+
+private class PassList {
+    public var current:PassNode;
+    public function new(head:PassNode) current = head;
 }

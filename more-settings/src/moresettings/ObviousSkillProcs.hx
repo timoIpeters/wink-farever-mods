@@ -44,6 +44,7 @@ class ObviousSkillProcs {
     static var point:Dynamic;
     static var castingInfo:Dynamic;
     static var castBounds:Dynamic;
+    static var castSearchDelay:Float = 0;
     static var untilCheck:Float = 0;
     static var reported = false;
 
@@ -122,6 +123,7 @@ class ObviousSkillProcs {
             return;
         }
         var seconds = Math.isFinite(dt) && dt > 0 ? dt : 0;
+        castSearchDelay -= seconds;
         var elapsed = Math.min(seconds, 0.1);
         for (icon in icons) if (icon.useAge >= 0) {
             // Show the snap pose once even if the cast begins on a long frame.
@@ -137,8 +139,8 @@ class ObviousSkillProcs {
             refresh(hero);
             untilCheck = 0.05; // The native predicates need no per-hit hooks.
         }
-        var active = [for (icon in icons) if (icon.active || icon.useAge >= 0) icon];
         if (root == null) return;
+        var active = [for (icon in icons) if (icon.active || icon.useAge >= 0) icon];
         G.call("h2d.Object", "set_visible", root, [active.length > 0]);
         if (active.length == 0) return;
 
@@ -255,7 +257,11 @@ class ObviousSkillProcs {
     }
 
     static function aboveCastBar(parent:Dynamic, fallback:Float):Float {
-        if (!under(castingInfo, hud)) castingInfo = findCastingInfo(hud, 5);
+        if (castingInfo != null && !under(castingInfo, hud)) { castingInfo = null; castSearchDelay = 0; }
+        if (castingInfo == null && castSearchDelay <= 0) {
+            castingInfo = findCastingInfo(hud, 5);
+            castSearchDelay = 1.0;
+        }
         var bar = G.field(castingInfo, "castingBar");
         if (bar == null) return fallback;
         // getBounds uses the native, laid-out bar even between casts. Reuse the
@@ -448,6 +454,7 @@ class ObviousSkillProcs {
         point = null;
         castingInfo = null;
         castBounds = null;
+        castSearchDelay = 0;
         // Native filters use the engine's render-target pool. Only our display
         // objects/wrappers are released; skill atlas textures remain game-owned.
         icons = [];

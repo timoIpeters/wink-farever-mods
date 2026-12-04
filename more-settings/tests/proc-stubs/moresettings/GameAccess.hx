@@ -6,6 +6,7 @@ class GameAccess {
     public static var hero:Dynamic;
     public static var created:Array<Dynamic> = [];
     public static var tileLoads = 0;
+    public static var childReads = 0;
     public static var highlightCalls = 0;
     public static var skillRefs:Map<String, Dynamic> = [];
     public static function field(o:Dynamic, key:String):Dynamic return o == null ? null : Reflect.field(o, key);
@@ -65,7 +66,7 @@ class GameAccess {
                 args[0].layout = {};
                 return args[0].layout;
             case "h2d.Object.getChildIndex": return (cast object.children:Array<Dynamic>).indexOf(args[0]);
-            case "h2d.Object.getChildAt": return object.children[args[0]];
+            case "h2d.Object.getChildAt": childReads++; return object.children[args[0]];
             case "h2d.Object.get_numChildren": return object.children.length;
             case "h2d.Object.getBounds": return object.bounds;
             case "h2d.Flow.addChildAt":

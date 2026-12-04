@@ -6,6 +6,7 @@ import moresettings.SettingsData.MoreSettingsConfig;
 import moresettings.EffectPolicy.RegionFilters;
 
 private typedef EffectOrigin = { var source:Dynamic; var beneficial:Bool; var ?aiming:Bool; }
+private enum abstract Relation(Int) { var Other; var Self; var Friendly; }
 private typedef SyncFrame = { var fx:Dynamic; var ctx:Dynamic; var visible:Bool; var flags:Int; }
 private enum abstract DiscoveryKind(Int) {
     var Unit; var Skill; var Step; var Fx; var LinkFx; var Entity; var Projectile;
@@ -22,12 +23,15 @@ class AllyEffects {
     static var filters:RegionFilters = {attacks: false, buffs: false, models: false, ownAttacks: false, ownBuffs: false};
     static var origins:ObjectMap<Dynamic, EffectOrigin> = new ObjectMap();
     static var soundOrigins:ObjectMap<Dynamic, EffectOrigin> = new ObjectMap();
-    static var friends:ObjectMap<Dynamic, Bool> = new ObjectMap();
+    // Origins contain resolved casters. Re-evaluate allegiance next frame (duels, ownership, layer).
+    static var relations:ObjectMap<Dynamic, Relation>;
     static var rendererOrigins:ObjectMap<Dynamic, Dynamic> = new ObjectMap();
     static var renderersByFx:ObjectMap<Dynamic, Array<Dynamic>> = new ObjectMap();
-    static var visibilityRestore:ObjectMap<Dynamic, Int> = new ObjectMap();
-    static var rendererRestore:ObjectMap<Dynamic, Bool> = new ObjectMap();
+    static var visibilityRestore:ObjectMap<Dynamic, Int>;
+    static var rendererRestore:ObjectMap<Dynamic, Bool>;
     static var hiddenMeshes:ObjectMap<Dynamic, Bool> = new ObjectMap();
+    static var hasHiddenMeshes = false;
+    static var foundModelMeshes = false;
     static var scopes = new sys.thread.Tls<Array<EffectOrigin>>();
     static var aimingDepth = new sys.thread.Tls<Null<Int>>();
     static var aimingOrigin:EffectOrigin = {source:null, beneficial:false, aiming:true};
@@ -47,7 +51,7 @@ class AllyEffects {
         config = value;
         filters = EffectPolicy.filters(config, region);
         active = EffectPolicy.effectsActive(filters);
-        if (!filters.models) hiddenMeshes = new ObjectMap();
+        if (!filters.models) { hiddenMeshes = new ObjectMap(); hasHiddenMeshes = false; }
         restartDiscovery();
     }
 
@@ -56,7 +60,7 @@ class AllyEffects {
         try {
             if (syncFrames.value != null) while (syncFrames.value.length > 0) restoreFrame(syncFrames.value.pop());
             afterRender();
-            if (active || filters.models) friends = new ObjectMap();
+            relations = null;
             var nextHero = G.field(app, "hero");
             var nextLayer = G.field(nextHero, "layer");
             if (nextHero != hero || nextLayer != layer) {
@@ -67,7 +71,7 @@ class AllyEffects {
                 region = nextRegion;
                 filters = EffectPolicy.filters(config, region);
                 active = EffectPolicy.effectsActive(filters);
-                hiddenMeshes = new ObjectMap(); restartDiscovery();
+                hiddenMeshes = new ObjectMap(); hasHiddenMeshes = false; restartDiscovery();
             }
             // Recover an abandoned presentation scope if the game threw while
             // creating an effect. Scope storage is per-thread for visual jobs.
@@ -75,11 +79,11 @@ class AllyEffects {
             aimingDepth.value = 0;
             var now = haxe.Timer.stamp();
             if (hero == null || (!active && !filters.models)) return;
-            if (active && discovery == null && now >= nextAdoption) beginDiscovery(now);
+            if (active && discovery == null && now >= nextAdoption) beginDiscovery();
             if (filters.models && modelDiscovery == null && now >= nextRefresh) {
                 nextRefresh = now + 0.2;
                 modelDiscovery = [];
-                discoveryMeshes = new ObjectMap();
+                discoveryMeshes = new ObjectMap(); foundModelMeshes = false;
                 enqueue(ModelUnit, G.iterate(G.field(layer, "units")));
             }
             var deadline = haxe.Timer.stamp() + 0.001;
@@ -101,10 +105,9 @@ class AllyEffects {
         pending.push({kind:kind, items:items, origin:value});
     }
 
-    static function beginDiscovery(now:Float):Void {
+    static function beginDiscovery():Void {
         discovery = [];
         discoveredSkills = new ObjectMap();
-        nextAdoption = now + ADOPTION_INTERVAL;
         enqueue(EndedSound, soundOrigins.keys());
         enqueue(ExpiredFx, origins.keys());
         enqueue(Projectile, G.iterate(G.field(layer, "entities")));
@@ -123,9 +126,13 @@ class AllyEffects {
             if (pending.length == 0) {
                 if (models) {
                     hiddenMeshes = discoveryMeshes;
+                    hasHiddenMeshes = foundModelMeshes;
                     modelDiscovery = null; discoveryMeshes = null;
                 } else {
                     discovery = null; discoveredSkills = null;
+                    // A crowded scene can take longer than the interval to reconcile.
+                    // Give it a quiet interval too; creation hooks remain immediate.
+                    nextAdoption = haxe.Timer.stamp() + ADOPTION_INTERVAL;
                 }
                 return;
             }
@@ -141,7 +148,7 @@ class AllyEffects {
         switch kind {
             case Unit:
                 if (G.field(item, "removed") == true) return;
-                if (own(playerSource(item)) || ally(item)) enqueue(Skill, G.iterate(G.field(item, "skills")));
+                if (relation(playerSource(item)) != Other) enqueue(Skill, G.iterate(G.field(item, "skills")));
                 enqueue(Skill, G.iterate(G.field(item, "statuses"), true));
                 var animFx = G.field(item, "crtAnimFx");
                 if (animFx != null && !origins.exists(animFx)) bindEntity(item, animFx);
@@ -168,7 +175,7 @@ class AllyEffects {
                 enqueue(Fx, G.iterate(G.field(item, "fxs")), source);
                 enqueue(LinkFx, G.iterate(G.field(item, "linkFxs")), source);
             case ModelUnit:
-                if (G.field(item, "removed") != true && isA(item, "ent.Hero") && ally(item))
+                if (G.field(item, "removed") != true && isA(item, "ent.Hero") && relation(playerSource(item)) == Friendly)
                     discover(Mesh, G.field(item, "unitView"), null);
             case Mesh:
                 // Ability meshes attached to a model have their own filters.
@@ -178,6 +185,7 @@ class AllyEffects {
                     // Hide newly discovered meshes immediately; retain the old
                     // set until the sweep completes so existing models don't flash.
                     hiddenMeshes.set(item, true);
+                    hasHiddenMeshes = true; foundModelMeshes = true;
                 }
                 enqueue(Mesh, G.iterate(G.field(item, "children")));
             case ExpiredFx:
@@ -206,34 +214,36 @@ class AllyEffects {
     static function call(object:Dynamic, name:String):Dynamic return G.callInstance(object, name);
 
     static function playerSource(source:Dynamic):Dynamic {
-        var seen:Array<Dynamic> = [];
-        while (source != null && seen.indexOf(source) < 0 && seen.length < 32) {
+        var seen:Array<Dynamic> = null;
+        while (source != null) {
+            var next = G.field(source, "summonOwner");
+            if (next == null) {
+                next = G.call("ent.GameObject", "resolveProxy", source);
+                if (next == source) return source;
+            }
+            // Ordinary casters resolve to themselves without allocating a chain.
+            if (seen == null) seen = [];
             seen.push(source);
-            var owner = G.field(source, "summonOwner");
-            if (owner != null) { source = owner; continue; }
-            var proxy = G.call("ent.GameObject", "resolveProxy", source);
-            if (proxy != source) { source = proxy; continue; }
-            return source;
+            if (seen.length >= 32 || seen.indexOf(next) >= 0) return null;
+            source = next;
         }
         return null;
     }
 
-    static function own(source:Dynamic):Bool {
-        return source != null && (source == hero || G.field(G.field(source, "ownerPlayer"), "isMe") == true
-            || (G.field(source, "player") != null && G.field(source, "player") == G.field(hero, "player")));
-    }
-
-    static function ally(source:Dynamic):Bool {
-        if (hero == null || source == null) return false;
-        if (friends.exists(source)) return friends.get(source);
-        source = playerSource(source);
-        if (source == null) return false;
-        if (friends.exists(source)) return friends.get(source);
-        // Include friendly players outside your group, but never duel/PvP opponents.
-        var result = isA(source, "ent.Hero") && !own(source) && G.field(source, "removed") != true
-            && G.field(source, "layer") == layer
-            && G.call("ent.GameObject", "isEnemy", hero, [source]) != true;
-        friends.set(source, result);
+    static function relation(source:Dynamic):Relation {
+        if (source == null || hero == null) return Other;
+        if (source == hero) return Self;
+        var cache = relations;
+        if (cache == null) relations = cache = new ObjectMap();
+        var cached = cache.get(source);
+        if (cached != null) return cached;
+        var player = G.field(source, "player");
+        var result:Relation = if (G.field(G.field(source, "ownerPlayer"), "isMe") == true
+            || (player != null && player == G.field(hero, "player"))) Self;
+        else if (isA(source, "ent.Hero") && G.field(source, "removed") != true
+            && G.field(source, "layer") == layer && G.call("ent.GameObject", "isEnemy", hero, [source]) != true) Friendly;
+        else Other;
+        cache.set(source, result);
         return result;
     }
 
@@ -241,7 +251,7 @@ class AllyEffects {
         if (!active || skill == null || hero == null) return null;
         var root = call(skill, "getSourceSkill");
         var source = playerSource(call(root == null ? skill : root, "getSourceObject"));
-        if (!own(source) && !ally(source)) return null;
+        if (relation(source) == Other) return null;
         return {source: source, beneficial: NativeSkillFacts.beneficial(skill)
             || (root != null && root != skill && NativeSkillFacts.beneficial(root))};
     }
@@ -338,7 +348,8 @@ class AllyEffects {
 
     static function hidden(value:EffectOrigin):Bool {
         if (!active || value == null || value.aiming == true) return false;
-        return EffectPolicy.hideEffect(own(value.source), ally(value.source), value.beneficial, filters);
+        var side = relation(value.source);
+        return EffectPolicy.hideEffect(side == Self, side == Friendly, value.beneficial, filters);
     }
 
     public static function beforeFxSync(fx:Dynamic, ctx:Dynamic):Void {
@@ -351,6 +362,7 @@ class AllyEffects {
             var frame:SyncFrame = {fx: fx, ctx: ctx, visible: G.field(ctx, "visibleFlag") == true,
                 flags: G.integer(G.field(fx, "flags"))};
             syncFrames.value.push(frame);
+            if (visibilityRestore == null) visibilityRestore = new ObjectMap();
             if (!visibilityRestore.exists(fx)) visibilityRestore.set(fx, frame.flags & 2);
             // Visible=2, AlwaysSyncAnimation=64, AlwaysSync=32768. Advance
             // timelines/callbacks while suppressing geometry and camera shake.
@@ -376,12 +388,17 @@ class AllyEffects {
     public static function afterRender():Void {
         // Scene synchronization precedes emission/drawing. Keep Visible cleared
         // until the whole App.render finishes, then restore the native state.
-        for (fx => visible in visibilityRestore) try {
-            if (G.field(fx, "removed") != true)
-                G.set(fx, "flags", (G.integer(G.field(fx, "flags")) & ~2) | visible);
-        } catch (e:Dynamic) fail(e);
-        visibilityRestore = new ObjectMap();
-        restoreRenderer();
+        if (visibilityRestore != null) {
+            for (fx => visible in visibilityRestore) try {
+                if (G.field(fx, "removed") != true)
+                    G.set(fx, "flags", (G.integer(G.field(fx, "flags")) & ~2) | visible);
+            } catch (e:Dynamic) fail(e);
+            visibilityRestore = null;
+        }
+        if (rendererRestore != null) {
+            for (instance => enabled in rendererRestore) try G.set(instance, "enabled", enabled) catch (e:Dynamic) fail(e);
+            rendererRestore = null;
+        }
     }
 
     static function fxOrigin(fx:Dynamic):EffectOrigin {
@@ -446,24 +463,40 @@ class AllyEffects {
         if (!active) return;
         try for (instance => fx in rendererOrigins) {
             if (!hidden(origins.get(fx)) || G.field(fx, "removed") == true) continue;
-            if (!rendererRestore.exists(instance)) rendererRestore.set(instance, G.field(instance, "enabled") == true);
+            if (G.field(instance, "enabled") != true) continue;
+            if (rendererRestore == null) rendererRestore = new ObjectMap();
+            rendererRestore.set(instance, true);
             G.set(instance, "enabled", false);
         } catch (e:Dynamic) fail(e);
     }
 
-    static function restoreRenderer():Void {
-        for (instance => enabled in rendererRestore) try G.set(instance, "enabled", enabled) catch (e:Dynamic) fail(e);
-        rendererRestore = new ObjectMap();
+    // Scene.render has finished sync (including skin joints) and emit. It gives
+    // Renderer.process fresh pass lists for this scene. Native recycling uses
+    // nextAlloc, not next: only unlink hidden geometry from the draw lists.
+    public static function filterModelPasses(groups:Dynamic):Void {
+        if (!filters.models || !hasHiddenMeshes) return;
+        try for (group in G.iterate(groups)) {
+            var list:Dynamic = group.passes;
+            var node:Dynamic = list.current;
+            var previous:Dynamic = null;
+            while (node != null) {
+                var next:Dynamic = node.next;
+                if (!hiddenMeshes.exists(node.obj)) previous = node;
+                else if (previous == null) list.current = next;
+                else previous.next = next;
+                node = next;
+            }
+        } catch (e:Dynamic) fail(e);
     }
 
     public static function hideMesh(mesh:Dynamic):Bool
         return filters.models && hiddenMeshes.exists(mesh);
 
     public static function forget(fx:Dynamic):Void {
-        if (!origins.exists(fx) && !visibilityRestore.exists(fx)) return;
+        if (!origins.exists(fx) && (visibilityRestore == null || !visibilityRestore.exists(fx))) return;
         origins.remove(fx);
         // Reused FX objects must not inherit a deferred visibility restoration.
-        if (visibilityRestore.exists(fx)) {
+        if (visibilityRestore != null && visibilityRestore.exists(fx)) {
             if (G.field(fx, "removed") != true)
                 G.set(fx, "flags", (G.integer(G.field(fx, "flags")) & ~2) | visibilityRestore.get(fx));
             visibilityRestore.remove(fx);
@@ -474,17 +507,17 @@ class AllyEffects {
         for (instance in instances) {
             // A renderer instance can have been reassigned to another pooled FX.
             if (rendererOrigins.get(instance) != fx) continue;
-            if (rendererRestore.exists(instance)) G.set(instance, "enabled", rendererRestore.get(instance));
-            rendererRestore.remove(instance); rendererOrigins.remove(instance);
+            if (rendererRestore != null && rendererRestore.remove(instance)) G.set(instance, "enabled", true);
+            rendererOrigins.remove(instance);
         }
     }
 
     public static function dispose():Void {
         if (syncFrames.value != null) while (syncFrames.value.length > 0) restoreFrame(syncFrames.value.pop());
         afterRender();
-        soundOrigins = new ObjectMap(); friends = new ObjectMap(); rendererOrigins = new ObjectMap();
+        soundOrigins = new ObjectMap(); relations = null; rendererOrigins = new ObjectMap();
         renderersByFx = new ObjectMap();
-        origins = new ObjectMap(); hiddenMeshes = new ObjectMap();
+        origins = new ObjectMap(); hiddenMeshes = new ObjectMap(); hasHiddenMeshes = false;
         scopes.value = []; syncFrames.value = []; aimingDepth.value = 0;
         hero = null; layer = null; region = ""; active = false;
         filters = {attacks: false, buffs: false, models: false, ownAttacks: false, ownBuffs: false};

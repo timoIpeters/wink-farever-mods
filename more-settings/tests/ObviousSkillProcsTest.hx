@@ -260,6 +260,16 @@ class ObviousSkillProcsTest {
         G.hud.castingInfo.castingBar.bounds.yMin = 980.0; tick();
         eq(overlay().y, 906.0, "moving the native cast bar moves the below alerts");
         Procs.configure(true, 100, "Below"); tick();
+        var anchor = G.hud.castingInfo;
+        G.call("h2d.Object", "remove", anchor);
+        G.childReads = 0; tick();
+        eq(G.childReads > 0, true, "detached cast bar triggers one HUD search");
+        var searched = G.childReads;
+        for (_ in 0...10) tick();
+        eq(G.childReads, searched, "missing cast bar does not rescan the HUD every frame");
+        anchor.parent = G.hud.floating; (cast anchor.parent.children:Array<Dynamic>).push(anchor);
+        for (_ in 0...11) tick();
+        eq(overlay().y, 938.0, "below alerts reacquire a late cast bar");
         var order:Array<Dynamic> = G.hud.children;
         var root = overlay(); order.remove(root); order.push(root); tick();
         eq(order.indexOf(root), order.indexOf(G.hud.bottomBar) + 1, "native reordering restores action-bar priority");
@@ -284,7 +294,7 @@ class ObviousSkillProcsTest {
         var b = button(proc);
         Procs.configure(true); tick();
         var alert = shown()[0];
-        var content = alert.children[0];
+        var content:Dynamic = alert.children[0];
         Procs.onUse({}, proc);
         Procs.onUse(G.hero, skill("UsedProc", true));
         eq(sparks().length, 0, "other heroes and unrelated skill instances cannot celebrate this proc");
@@ -300,12 +310,12 @@ class ObviousSkillProcsTest {
         tick(); // Highlight may still be waiting for native/network state to clear.
         eq(shown().length, 1, "used icon stays briefly visible during its exit effect");
         eq(content.alpha, 1.0, "impact holds the icon fully visible");
-        eq(content.scaleX, 1.45, "impact snaps directly to its enlarged pose");
+        eq((content.scaleX:Float), 1.45, "impact snaps directly to its enlarged pose");
         eq(content.filter.nativeType, "h2d.filter.ColorMatrix", "impact gets a temporary high-contrast frame");
         tick(); tick();
         eq(content.filter, null, "impact filter is removed before the normal sparkle fade");
         eq(content.alpha > 0 && content.alpha < 1, true, "used skill art fades instead of disappearing");
-        eq(content.scaleX > 1, true, "used icon gives a small pop");
+        eq((content.scaleX:Float) > 1.0, true, "used icon gives a small pop");
         eq(sparks().length, 12, "accepted highlighted skill emits twelve sparkles");
         eq(sparks().filter(s -> Math.abs(s.x) + Math.abs(s.y) > 15).length, 12,
             "sparkles spread around the alert rather than covering its center");

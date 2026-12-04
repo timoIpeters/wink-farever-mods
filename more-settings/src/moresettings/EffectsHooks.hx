@@ -179,11 +179,4 @@ class EffectsHooks {
 
     @:hlx.postfix(App.render)
     static function renderAfter(instance:Dynamic, engine:Dynamic, result:Void):Void AllyEffects.afterRender();
-
-    // Draw hooks retain skeleton/joint synchronization and all attached effects.
-    @:hlx.prefix(h3d.scene.Mesh.draw)
-    @:hlx.prefix(h3d.scene.MultiMaterial.draw)
-    @:hlx.prefix(h3d.scene.Skin.draw)
-    static function modelDraw(instance:Dynamic, ctx:Dynamic):HlxPrefixResult<Void>
-        return AllyEffects.hideMesh(instance) ? Skip : Continue;
 }

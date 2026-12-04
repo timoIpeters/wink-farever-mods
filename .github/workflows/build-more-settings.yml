@@ -120,6 +120,8 @@ jobs:
           ../.combat-hashlink/hl build/settings-test.hl
           haxe -cp src -cp ../shared/src -cp tests/stubs -cp tests -main EffectDiscoveryTest -hl build/effect-discovery-test.hl
           ../.combat-hashlink/hl build/effect-discovery-test.hl
+          haxe -cp src -cp ../shared/src -cp tests/proc-stubs -cp tests -main ObviousSkillProcsTest -hl build/proc-alerts-test.hl
+          ../.combat-hashlink/hl build/proc-alerts-test.hl
       - name: Test incremental loading and pipeline lifecycle on HashLink
         working-directory: more-settings
         env:
