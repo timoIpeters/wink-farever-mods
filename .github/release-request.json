@@ -1,6 +1,6 @@
 {
-  "project": "item-utilities",
-  "version": "1.15.7",
+  "project": "minimap",
+  "version": "2.4.3",
   "commit": "b7198357b3d35794b4a06658c3ff651833b7daa5",
   "notes": "Performance improvements",
   "dry_run": false
