@@ -128,6 +128,26 @@ class TradeInventory {
         return "";
     }
     public function freeSlots():Int return G.integer(G.call("st.Inventory","getFreeSize",inventory));
+    var sampledItems:Array<Dynamic> = [];
+    var sampledCounts:Array<Int> = [];
+    var sampledFree = -1;
+    public function clearCapacityPreview():Void {
+        sampledFree=-1; sampledItems.resize(0); sampledCounts.resize(0);
+        incomingKey=""; incoming.resize(0);
+    }
+    /** Cheap display invalidation: do not build detached items, fingerprint offers or simulate packing here. */
+    public function backpackChanged():Bool {
+        var free=freeSlots(), slots=G.array(G.field(inventory,"content"));
+        var changed=free!=sampledFree || slots.length!=sampledItems.length;
+        sampledFree=free;
+        for (i in 0...slots.length) {
+            var item=G.field(slots[i],"item"), count=G.integer(G.field(slots[i],"count"));
+            if (sampledItems[i]!=item || sampledCounts[i]!=count) changed=true;
+            sampledItems[i]=item; sampledCounts[i]=count;
+        }
+        sampledItems.resize(slots.length); sampledCounts.resize(slots.length);
+        return changed;
+    }
     public function canReceive(mine:Array<TradeItem>, theirs:Array<TradeItem>):Bool {
         if (theirs.length == 0) return true;
         var free = freeSlots(), slots:Array<trade.TradeCapacity.CapacityStack> = [];

@@ -35,6 +35,35 @@ class GroupWindow {
     var categoryButtons:Array<{category:String,button:Dynamic}>=[];
     var pendingLabels:Array<{label:Dynamic,request:JoinRequest}>=[];
     var countdownSecond=-1;
+    var listLength=0;
+    var rowHeight=0;
+    var visibleHeight=0;
+    var firstRow=-1;
+    var endRow=-1;
+    var restoredScroll=false;
+    var createRow:Int->Dynamic;
+    var cards:Map<Int,{node:Dynamic,labels:Array<{label:Dynamic,request:JoinRequest}>}>=[];
+    function resetCards():Void {
+        createRow=null;cards.clear();listLength=0;firstRow=endRow=-1;restoredScroll=false;
+    }
+    function windowRows():Void {
+        if(createRow==null || viewport==null)return;
+        var pos=restoredScroll?G.number(G.field(viewport,"scrollPosY")):scroll;
+        pos=Math.max(0,Math.min(pos,listLength*rowHeight-visibleHeight));
+        var first=Std.int(Math.max(0,Math.floor(pos/rowHeight)-1));
+        var end=Std.int(Math.min(listLength,Math.ceil((pos+visibleHeight)/rowHeight)+1));
+        if(first==firstRow && end==endRow)return;
+        firstRow=first;endRow=end;
+        for(i in cards.keys())if(i<first||i>=end){
+            badges.hideTip();
+            var card=cards[i];for(entry in card.labels)pendingLabels.remove(entry);
+            G.call("h2d.Object","remove",card.node);cards.remove(i);
+        }
+        for(i in first...end)if(!cards.exists(i)){
+            var n=pendingLabels.length,card=createRow(i);
+            cards[i]={node:card,labels:pendingLabels.slice(n)};
+        }
+    }
     final badges=new GroupBadges();
     public function new(controller:GroupController)c=controller;
     public function owns(window:Dynamic):Bool return frame!=null&&frame.window==window;
@@ -49,15 +78,16 @@ class GroupWindow {
             dirty=true;
         }
         if(dirty){dirty=false;render();}
-        updateCountdowns();
+        windowRows();updateCountdowns();
         frame.layout();if(scrollbar!=null)scrollbar.update();
         if(viewport!=null&&c.live!=null&&c.live.hasMore&&c.page=="browse") {
             var bottom=G.number(G.field(viewport,"scrollPosY"))+G.number(G.field(viewport,"height"));
-            if(bottom>=c.visibleListings(c.category).length*110-220)c.more();
+            if(bottom>=listLength*110-220)c.more();
         }
     }
     public function dispose():Void {
-        badges.dispose();
+        if(frame==null)return;
+        resetCards();badges.dispose();
         pendingLabels=[];countdownSecond=-1;
         if(frame!=null)frame.dispose();frame=null;viewport=null;scrollbar=null;inputBox=null;sidebar=regionLabel=requestsButton=listingButton=null;navigation=[];listingKind="";dirty=true;
     }
@@ -94,6 +124,7 @@ class GroupWindow {
         if(viewport!=null&&key==scrollKey)scroll=G.number(G.field(viewport,"scrollPosY"));
         else if(key!=scrollKey)scroll=0;
         scrollKey=key;
+        resetCards();
         var root=frame.container;
         for(child in children(root))if(child!=sidebar)G.call("h2d.Object","remove",child);
         viewport=null;scrollbar=null;inputBox=null;countLabel=null;validation=null;saveButton=null;categoryButtons=[];
@@ -146,11 +177,11 @@ class GroupWindow {
             text(content,"No groups listed yet",24,68,680,true);
             text(content,"Create a listing to start a group for "+c.category.toLowerCase()+".",24,102,680,false,MUTED,true);
         }
-        for(i in 0...data.length)listing(content,data[i],i*110);
+        listLength=data.length;rowHeight=110;createRow=i->listing(content,data[i],i*rowHeight);
         var error=GroupRules.partyError(c.party);
         if(error!=""&&c.message=="")text(root,error,234,644,774,false,MUTED,true);
     }
-    function listing(parent:Dynamic,row:GroupListing,y:Int):Void {
+    function listing(parent:Dynamic,row:GroupListing,y:Int):Dynamic {
         var own=c.party!=null&&row.ownerId==c.party.accountId;
         var card=panel(parent,0,y,750,100,own?0xE3E5D0:0xEADDC8);
         // Scale a containing element so FmtText's own ellipsis/reflow cannot
@@ -185,6 +216,7 @@ class GroupWindow {
                 button(card,declined?"Request declined":"Request to join",570,42,164,()->c.request(row),"",c.requestError(row)=="");
             }
         }
+        return card;
     }
     function memberChip(parent:Dynamic,member:GroupMember,x:Int,y:Int,w:Int,leader:Bool):Void {
         memberName(parent,member,x,y,w,leader);
@@ -342,8 +374,8 @@ class GroupWindow {
             text(content,"No requests yet",24,68,680,true);
             text(content,"New requests to join your group will appear here.",24,102,680,false,MUTED,true);
         }
-        for(i in 0...rows.length) {
-            var request=rows[i],listing=c.mine(),card=panel(content,0,i*126,750,116,0xEADDC8);
+        listLength=rows.length;rowHeight=126;createRow=i->{
+            var request=rows[i],listing=mine,card=panel(content,0,i*rowHeight,750,116,0xEADDC8);
             if(request.incoming)memberName(card,request.member,16,12,516);
             else filtered(card,listing==null?"Your join request":listing.title,16,12,516,true);
             memberDetails(card,request.member,16,40,516);
@@ -354,7 +386,8 @@ class GroupWindow {
                     button(card,"Decline",564,65,168,()->c.answer(request,false),"cancel");
                 } else button(card,"Cancel request",564,65,168,()->c.cancel(request));
             }
-        }
+            return card;
+        };
     }
     function requestLabel(parent:Dynamic,request:JoinRequest,x:Int,y:Int,width:Int,color:Int):Void {
         var label=text(parent,requestText(request,c.now),x,y,width,true,color);
@@ -401,6 +434,7 @@ class GroupWindow {
         default: state;
     };
     function scroller(root:Dynamic,height:Int,topY=112):Dynamic {
+        visibleHeight=628-topY;
         viewport=G.field(node("flow",G.field(root,"dom"),[],"groupViewport"+(sequence++),"vertical"),"obj");
         absolute(root,viewport);padding(viewport,0);size(viewport,774,628-topY);position(viewport,234,topY);
         var vertical=G.enumeration("h2d.FlowLayout","Vertical"),overflow=G.enumeration("h2d.FlowOverflow","Scroll");
@@ -421,7 +455,7 @@ class GroupWindow {
         var restored=false,saved=scroll,old=G.field(viewport,"onAfterReflow"),target=viewport;
         G.set(target,"onAfterReflow",()->{
             if(old!=null)Reflect.callMethod(target,old,[]);
-            if(!restored){restored=true;G.call("h2d.Flow","set_scrollPosY",target,[saved]);}
+            if(!restored && viewport==target){restored=restoredScroll=true;G.call("h2d.Flow","set_scrollPosY",target,[saved]);}
         });
         return content;
     }

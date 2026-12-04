@@ -2914,19 +2914,23 @@ class ItemUtilitiesMod {
         return false;
     }
 
+    #if farever_perf
+    static final lockSample=new modperf.WorkSample("Item Utilities: reconcile locks");
+    static var sampledSlots=0;
+    #end
     static function reconcileItemLocks():Void {
+        #if farever_perf var start=haxe.Timer.stamp();sampledSlots=0; #end
         try {
             refreshActiveHero();
-            if (lockRecords.length == 0 || !isLockLoadoutReady())
-                return;
-            var current:Map<String, Dynamic> = new Map();
-            if (!collectTrackedItems(current))
-                return;
-            if (ItemLockState.reconcile(lockRecords, current, lockState.characterId, true))
-                saveConfig();
+            if (lockRecords.length > 0 && isLockLoadoutReady()) {
+                var current:Map<String, Dynamic> = new Map();
+                if (collectTrackedItems(current) && ItemLockState.reconcile(lockRecords, current, lockState.characterId, true))
+                    saveConfig();
+            }
         } catch (error:Dynamic) {
             logLockError("lock restoration", error);
         }
+        #if farever_perf lockSample.end(start,sampledSlots); #end
     }
 
     static function isLockLoadoutReady():Bool {
@@ -2966,7 +2970,9 @@ class ItemUtilitiesMod {
         var nextCache:Map<String, {item:Dynamic, fingerprint:String}> = new Map();
         for (entry in inventories) {
             var content = getContent(entry.inventory);
-            for (index in 0...arrayLength(content)) {
+            var count = arrayLength(content);
+            #if farever_perf sampledSlots+=count; #end
+            for (index in 0...count) {
                 var item = itemAt(entry.inventory, index);
                 if (item == null) continue;
                 var uid = itemUid(item);

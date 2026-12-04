@@ -26,6 +26,12 @@ private typedef IconMarker = { > MarkerTransform,
 
 /** Read-only map markers. Live entities are sampled five times a second. */
 class MinimapMarkers {
+    #if farever_perf
+    static final hudSample=new modperf.WorkSample("HUD map: sample");
+    static final mainSample=new modperf.WorkSample("Main map: sample");
+    static final hudDraw=new modperf.WorkSample("HUD map: draw");
+    static final mainDraw=new modperf.WorkSample("Main map: draw");
+    #end
     public var healthy(default, null):Bool = false;
     public var revision(default, null):Int = 0;
     public var points(get, never):Array<MapPoint>;
@@ -163,6 +169,7 @@ class MinimapMarkers {
         nextRefresh = now + 0.2;
         heroHeight = G.number(G.field(hero, "posz"), Math.NaN);
         try {
+            #if farever_perf var sampleStart=haxe.Timer.stamp(); #end
             refreshLandmarks();
             discovery.sample(hero);
             var points = collect(hero, config, x, y, radius + 12 * markerScale / scale);
@@ -173,6 +180,7 @@ class MinimapMarkers {
             }
             points = points.filter(discovery.accepts);
             alertTargets = alertTargets.filter(discovery.accepts);
+            #if farever_perf (viewport==null?hudSample:mainSample).end(sampleStart,points.length); #end
             sampledPoints = points;
             draw(points, scale);
             healthy = true;
@@ -854,6 +862,7 @@ class MinimapMarkers {
     }
 
     function draw(points:Array<MapPoint>, scale:Float):Void {
+        #if farever_perf var drawStart=haxe.Timer.stamp(); #end
         viewportDirty = false;
         viewRevision++;
         hitPoints = [];
@@ -899,6 +908,7 @@ class MinimapMarkers {
             mapElevationMarkers, mapElevations, scale);
         updateElevations([for (point in npcPoints) if (point.elevation != 0) point],
             npcElevationMarkers, npcElevations, scale);
+        #if farever_perf (viewport==null?hudDraw:mainDraw).end(drawStart,points.length); #end
     }
 
     function updateIcons(points:Array<MapPoint>, pool:Array<IconMarker>, parent:Dynamic, scale:Float):Void {

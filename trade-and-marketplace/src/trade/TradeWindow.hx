@@ -53,7 +53,7 @@ class TradeWindow {
         var b = s.peerAccepted ? "Accepted" : s.phase == "inviting" ? "Request sent" : s.peerRevision < 0 ? "Syncing..." : "Not accepted";
         var statuses = a+":"+b;
         if (statuses != lastStatuses) { lastStatuses = statuses; badge(selfBadge,selfStatus,a,s.accepted); badge(peerBadge,peerStatus,b,s.peerAccepted); }
-        var spaceReason = s.editable() ? controller.inventorySpaceReason() : "";
+        var spaceReason = s.editable() ? controller.previewSpaceReason(haxe.Timer.stamp()) : "";
         show(capacityWarning,s.editable() && !s.accepted && controller.inv != null && spaceReason != "");
         var message = controller.status;
         if (message == "") message = spaceReason;
@@ -71,7 +71,7 @@ class TradeWindow {
             G.call("ui.comp.Button","setText",acceptButton,[s.accepted ? "Unaccept" : "Accept trade"]);
             setClass(acceptButton,s.accepted ? "unaccept" : "accept"); lastAccepted = s.accepted;
         }
-        G.call("ui.UIElement","set_enable",acceptButton,[controller.canAccept()]);
+        G.call("ui.UIElement","set_enable",acceptButton,[controller.canAccept(spaceReason)]);
         G.call("ui.UIElement","set_enable",cancelButton,[!s.closingLocked()]);
         G.call("ui.UIElement","set_enable",frame.closeButton,[!s.closingLocked()]);
         frame.layout(inventoryWindow()); updateDrag(); marks.update(inventoryWindow(),controller.inv,s);

@@ -35,13 +35,17 @@ class MarketplaceScrollTest {
             check(G.buttons.filter(b->b.text=="Previous"||b.text=="Next").length==0);
             viewport.scrollPosY=6800;view.update();
             check(rows()[0].y==98*68&&rows().length<=14);
+            var retained=rows().filter(r->r.y==100*68)[0];
+            viewport.scrollPosY+=68;view.update();
+            check(rows().indexOf(retained)>=0);
+            viewport.scrollPosY-=68;view.update();
             var target=rows().filter(r->r.y==100*68)[0];target.action();view.update();viewport=reflow(view);
             check(c.selected==c.rows[100]&&viewport.scrollPosY==6800);
             check(rows().filter(r->r.y==100*68).length==1);
             @:privateAccess view.advanceDetails(view.drawer.started+0.24);TradeFrame.latest.layout();
             check(G.number(rows()[0].x)+G.number(rows()[0].width)<G.number(viewport.scrollBar.x));
             for(i in 0...25){viewport.scrollPosY=i*136;view.update();}
-            check(view.rowLayouts.length<=14&&view.rowPresence.length<=14&&view.tableLayouts.length<=20);
+            check(Lambda.count(view.visibleRows)<=14&&view.presenceLabels.length<=15&&view.tableLayouts.length<=20);
             viewport.scrollPosY=6800;view.update();
             var original=c.rows[100];
             c.rows=c.rows.concat([for(i in 0...24)example]);c.total=c.rows.length;view.dirty=true;view.update();viewport=reflow(view);

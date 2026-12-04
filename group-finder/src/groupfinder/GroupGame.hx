@@ -43,6 +43,9 @@ class GroupGame {
     public static function connected(player:Dynamic):Bool return player!=null&&G.field(player,"isMe")==true
         &&G.field(player,"hero")!=null&&G.field(G.field(player,"hero"),"removed")!=true
         &&G.current("lib.Network","OFFLINE_MODE")!=true&&G.current("lib.Network","realmId")!=null;
+    static var lastNativeId:String;
+    static var lastLeaderId:String;
+    static var lastIdentity:String;
     public static function capture(player:Dynamic):Null<GroupParty> {
         var account=G.text(G.field(player,"uid")),group=G.field(player,"group");
         if(account==""||group==null)return null;
@@ -55,8 +58,11 @@ class GroupGame {
         // Use the replicated object's full 64-bit UID, scoped to its leader so
         // IDs from different game servers or split parties cannot collide.
         var nativeId=G.uid(group),leaderId=G.text(G.field(leader,"uid"));
-        var identity="party-"+haxe.crypto.Sha256.encode(haxe.Json.stringify([leaderId,nativeId]));
-        return {accountId:account,nativePartyId:nativeId,partyId:identity,leaderId:leaderId,region:region,members:members};
+        if(lastIdentity==null||lastLeaderId!=leaderId||lastNativeId!=nativeId) {
+            lastIdentity="party-"+haxe.crypto.Sha256.encode(haxe.Json.stringify([leaderId,nativeId]));
+            lastLeaderId=leaderId;lastNativeId=nativeId;
+        }
+        return {accountId:account,nativePartyId:nativeId,partyId:lastIdentity,leaderId:leaderId,region:region,members:members};
     }
     public static function member(player:Dynamic):GroupMember {
         var hero=G.field(player,"hero"),data=G.field(player,"heroData");

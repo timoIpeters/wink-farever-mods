@@ -1,6 +1,11 @@
 package trade;
 class GameAccess {
- public static function enumName(value:Dynamic):String return value==null?"":Std.string(value);
+     static function embeddedWidth(name:String):Int {
+        var png=haxe.Resource.getBytes("trade-and-marketplace/badges/"+name);
+        if(png==null)return 176; // Non-badge fixture (e.g. Marketplace cart).
+        var header=new haxe.io.BytesInput(png,16,4);header.bigEndian=true;return header.readInt32();
+    }
+public static function enumName(value:Dynamic):String return value==null?"":Std.string(value);
  public static var buttons:Array<Dynamic>=[];
  public static var labels:Array<Dynamic>=[];
  public static var nodes:Array<Dynamic>=[];
@@ -108,7 +113,7 @@ class GameAccess {
    case "toTexture":
     pngLoads.push(field(o,"resourceName"));
     if(failNextPng){failNextPng=false;throw "Injected PNG decode failure";}
-    var pixels=field(o,"resourceName")=="supporter-diamond.png"?1254:176;var texture=create("h3d.mat.Texture",[pixels,pixels]);texture.sourcePng=true;texture.clearAlpha=0.0;texture.resourceName=field(o,"resourceName");texture;
+    var pixels=embeddedWidth(field(o,"resourceName"));var texture=create("h3d.mat.Texture",[pixels,pixels]);texture.sourcePng=true;texture.clearAlpha=0.0;texture.resourceName=field(o,"resourceName");texture;
    case "scaleToSize": o.width=a[0];o.height=a[1];null;
    case "drawTo":
     a[0].resourceName=field(field(field(o,"tile"),"texture"),"resourceName");

@@ -43,8 +43,8 @@ class MarketplaceBadgeTest {
     check(source.disposed&&target.width>=Math.floor(source.width/2),"source is released after a gradual downsample");
     passes++;target=source;
    }
-   check(passes==(ids[i]=="supporter-diamond"?5:2)&&texture.disposed!=true&&badge.blendMode=="AlphaAdd",
-    "full resolution diamond uses extra smoothing passes");
+   check(passes==2&&texture.disposed!=true&&badge.blendMode=="AlphaAdd",
+    "all embedded badges reach the 2x display texture in two smoothing passes");
    check(badge.x==caption.x+6*8+4&&badge.y==1&&presence.x==badge.x+22+6,"badge follows name before presence");
    check(caption.x+caption.maxWidthText==234&&caption.useEllipsis&&box.width==350&&box.height==24,"space reserved inside existing line");
    check(badge.flowProperties.isAbsolute&&badge.interactive==null&&badge.action==null&&badge.getTip==null,"badge cannot capture clicks or change flow");

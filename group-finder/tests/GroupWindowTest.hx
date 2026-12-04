@@ -3,6 +3,7 @@ import groupfinder.GroupController;
 import groupfinder.GroupFrame;
 import groupfinder.GameAccess as G;
 
+@:access(groupfinder.GroupWindow)
 class GroupWindowTest {
     static var checks=0;
     static function check(value:Bool,why:String):Void {checks++;if(!value)throw why;}
@@ -46,6 +47,15 @@ class GroupWindowTest {
         var paints=(cast viewport.parent.children:Array<Dynamic>).filter(n->G.field(n,"shapes")!=null&&G.field(n,"visible")==true);
         check(paints.length==1&&paints[0].shapes[0].color==0xD0BBB2,"Scrollbar cap backing matches the surrounding window body");
         check(button("Request to join").enable&&button("Request to join").kind=="","Solo browsing uses the default enabled join button");
+        var existing=c.rows,template=c.visibleListings(c.category)[0];
+        c.rows=[for(i in 0...200){var row=GroupRules.clone(template);row.id="large-"+i;row.title="Group "+i;row;}];
+        c.view.dirty=true;render(c);
+        viewport=c.view.viewport;viewport.onAfterReflow();viewport.scrollPosY=11000;render(c);
+        var kept=c.view.cards[100].node;
+        check(Lambda.count(c.view.cards)<=8 && !c.view.cards.exists(0),"A 200-listing feed mounts only the visible range and overscan");
+        viewport.scrollPosY+=110;render(c);
+        check(c.view.cards[100].node==kept && Lambda.count(c.view.cards)<=8,"One-row scroll retains overlapping cards");
+        c.rows=existing;c.view.resetScroll();c.view.dirty=true;render(c);
         GroupBadgeTest.run(c);
         var dungeonButton=button("Dungeons  (8)"),eventButton=button("World Events  (3)"),side=dungeonButton.parent;
         eventButton.action();pump(c);
@@ -115,6 +125,11 @@ class GroupWindowTest {
         button("Create listing").action();render(c);input=G.nodes.filter(n->n.id=="groupTitleInput")[0];
         input.input.text="Second listing";input.onChange();button("Create listing").action();pump(c);pump(c);
         c.previewRequest();render(c);check(c.requests.rows.length==1,"Reposted listing starts with a fresh inbox");
+        var original=c.requests.rows[0];
+        for(i in 1...100){var req=GroupRules.clone(original);req.id="req-"+i;c.requests.rows.push(req);}
+        c.showRequests();render(c);viewport=c.view.viewport;viewport.onAfterReflow();viewport.scrollPosY=90*126;render(c);
+        check(c.view.cards.exists(90)&&Lambda.count(c.view.cards)<=7&&c.view.pendingLabels.length<=7,"A long inbox keeps timers only for mounted requests");
+        c.requests.rows.resize(1);
         c.party.leaderId="someone else";c.mock.observe(c.party);c.syncListing();render(c);
         check(c.requests.rows.length==0&&c.page=="browse"&&!button("Requests").enable,"Automatic leadership closure resets requests and leaves tab");
         c.party.leaderId=c.party.accountId;c.mock.observe(c.party);c.edit();c.draftTitle="Third listing";c.save();pump(c);pump(c);

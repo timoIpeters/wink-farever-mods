@@ -164,6 +164,18 @@ class ControllerTest {
         var incoming = TradeInventory.describe(c.inv.stacks()[0].item, 95); incoming.uid = "peer-item";
         c.state.theirs = [incoming];
         check(c.inventorySpaceReason() == "", "Full backpack accepts items that fit the existing stack exactly");
+        var packingCalls=0;
+        c.inv.stacks()[0].item.canStack=(other:Dynamic)->{packingCalls++;return other.kind=="Copper";};
+        check(c.previewSpaceReason(0)=="","Initial preview fits");
+        var initialCalls=packingCalls;
+        for(frame in 1...90)c.previewSpaceReason(frame/60);
+        check(initialCalls>0 && packingCalls==initialCalls,"Idle UI frames and unchanged backpack samples do not rerun packing");
+        c.inv.inventory.content[0].count=5;
+        check(c.previewSpaceReason(1.49)=="","Unobserved in-place change can leave the preview briefly stale");
+        c.state.ack=c.state.revision;c.accept();
+        check(!c.state.accepted && c.status=="Not enough inventory space.","Accept revalidates even while the display still says it fits");
+        check(c.previewSpaceReason(1.8)!="","Next backpack sample detects an in-place count change");
+        c.inv.inventory.content[0].count=4;c.status="";
         var built = TradeTooltips.builds; c.inventorySpaceReason();
         check(TradeTooltips.builds == built, "Native item descriptions are reused between frames");
         c.state.theirs[0].count = 96;

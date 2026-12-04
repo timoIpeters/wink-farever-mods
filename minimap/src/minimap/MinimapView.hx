@@ -604,6 +604,8 @@ class MinimapView {
     public function blocksAttackClick():Bool return filterBar != null && filterBar.blocksAttackClick();
 
     public function dispose():Void {
+        // Ownership is set before acquiring any view resources, including during partial setup.
+        if (world == null && owner == null) return;
         if (filterBar != null) filterBar.dispose();
         filterBar = null; controls = null;
         if (iconCache != null) iconCache.dispose();

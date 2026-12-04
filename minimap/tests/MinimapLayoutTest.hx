@@ -64,6 +64,9 @@ class MinimapLayoutTest {
         view.dispose();
         eq(view.viewportWidth, 0., "Disposal clears viewport width");
         eq(view.viewportHeight, 0., "Disposal clears viewport height");
+        var emptyIndex=view.index, emptyQueue=view.pending;
+        for(i in 0...120)view.dispose();
+        eq(view.index==emptyIndex && view.pending==emptyQueue,true,"Idle frames retain the empty containers");
         Sys.println('Minimap layout tests passed ($checks checks)');
     }
 }

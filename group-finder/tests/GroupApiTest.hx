@@ -69,7 +69,16 @@ class GroupApiTest {
         tick(a,20);var retry=save(f,r->saved=r);eq(retry.headers["Idempotency-Key"],token,"Lost create response reuses its idempotency key");eq(retry.body,j.body,"Lost create response reuses exact payload");
         w.reply(retry,{id:ID,revision:1,closed:false,replayed:true});tick(a);check(saved.error==""&&a.own.id==ID,"Replayed create adopts returned ID");
         var mine=w.take("GET","mine");w.reply(mine,{listing:row()});tick(a);
+        var stableSnapshot=@:privateAccess a.party;
+        for(frame in 0...3600){
+            if(frame%30==0)a.observe(party());
+            tick(a,1/60);
+            if(w.jobs.length>0)w.reply(w.take("GET","mine"),{listing:row()});
+        }
+        check((@:privateAccess a.party)==stableSnapshot && !(@:privateAccess a.rosterDirty) && w.jobs.length==0,"One stationary minute only polls listing metadata; the acknowledged roster stays clean");
         var changed=party();changed.members[0].level=26;a.observe(changed);tick(a,1.1);
+        // The next scheduled ownership refresh can coincide with the first change after the idle minute.
+        if(w.jobs.filter(j->j.method=="GET").length>0){w.reply(w.take("GET","mine"),{listing:row()});tick(a);}
         var patch=w.take("PATCH","/party");eq(patch.headers["If-Match"],'"1"',"Party PATCH uses current revision");eq(Reflect.fields(haxe.Json.parse(patch.body)).length,4,"Party PATCH excludes title/category");
         changed.members[0].level=27;a.observe(changed);tick(a,0.1);check(w.jobs.filter(j->j.method=="PATCH").length==0,"Roster bursts coalesce behind one in-flight write");
         w.reply(patch,{id:ID,revision:2,closed:false});tick(a);mine=w.take("GET","mine");var row2=row(ID,"self",2);row2.members[0].level=26;w.reply(mine,{listing:row2});tick(a);

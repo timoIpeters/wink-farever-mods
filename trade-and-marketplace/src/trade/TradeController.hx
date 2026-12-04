@@ -109,7 +109,7 @@ class TradeController {
         peerName = G.text(G.call("st.Player","getName",nearbyPlayer(state.peer)),"Player");
         partySetup = null;
         exchange = null; exchangeId = ""; pendingCommits = 0; announcements = []; reportedEnd = "";
-        outgoing = outgoing.filter(p->p.op == "cancel" || p.op == "reject"); status = ""; open = state.phase != "invited"; view.dispose(); requestPopup.dispose();
+        outgoing = outgoing.filter(p->p.op == "cancel" || p.op == "reject"); status = ""; open = state.phase != "invited"; disposeViews();
     }
     public function receive(client:Dynamic,message:Dynamic,text:String):Void {
         var me = G.field(G.staticCall("GameApp","get",[]),"me");
@@ -222,6 +222,30 @@ class TradeController {
         if (!controlsHeld()) return "Wait a moment for trade controls to become ready.";
         reason = inv.validate(state.mine); return reason == "" ? inventorySpaceReason() : reason;
     }
+    var previewId:String;
+    var previewMine=-1;
+    var previewTheirs=-1;
+    var previewContent:Dynamic;
+    var previewReason="";
+    var previewUntil=0.;
+    var nextFullPreview=0.;
+    /** Display only. A replicated inventory may replace its content array, or mutate a stack in place. */
+    public function previewSpaceReason(now:Float):String {
+        if(state==null || inv==null)return "Backpack is unavailable.";
+        if(state.theirs.length==0)return "";
+        var content=G.field(inv.inventory,"content");
+        var changed=previewId!=state.id || previewMine!=state.revision || previewTheirs!=state.peerRevision || content!=previewContent;
+        if(changed || now>=previewUntil) {
+            var backpackChanged=inv.backpackChanged();
+            // Unusual in-place edits to item properties can change native canStack without changing a slot.
+            if(changed || backpackChanged || now>=nextFullPreview) {
+                previewReason=inventorySpaceReason(); nextFullPreview=now+2;
+            }
+            previewId=state.id;previewMine=state.revision;previewTheirs=state.peerRevision;
+            previewContent=content;previewUntil=now+0.25;
+        }
+        return previewReason;
+    }
     public function inventorySpaceReason():String {
         if (state == null || inv == null) return "Backpack is unavailable.";
         return inv.canReceive(state.mine,state.theirs) ? "" : "Not enough inventory space.";
@@ -231,7 +255,7 @@ class TradeController {
         if (!state.accepted) { var reason = readyReason(); if (reason != "") { status = reason; chat(reason); return; } }
         status = state.accept(haxe.Timer.stamp()) ? "" : "Wait for both offers to finish syncing."; flush();
     }
-    public function canAccept():Bool return state != null && state.canAccept() && (state.accepted || (controlsHeld() && inventorySpaceReason() == ""));
+    public function canAccept(?spaceReason:String):Bool return state != null && state.canAccept() && (state.accepted || (controlsHeld() && (spaceReason==null ? inventorySpaceReason() : spaceReason) == ""));
     public function controlsLocked(?nativeController:Dynamic):Bool return open && TradeMod.enabled() && state != null && state.active() && inv != null
         && state.phase != "joining" && partyMember(state.peer) != null
         && (nativeController == null || G.field(nativeController,"unit") == inv.hero);
@@ -275,7 +299,7 @@ class TradeController {
     public function cancel(reason = "Trade cancelled."):Void {
         clearPresenceAttempt();
         if (state != null) { state.cancel(reason); reportedEnd = state.id; }
-        chat(reason); open = false; releaseMovement(); flush(); view.dispose(); requestPopup.dispose(); leaveTradeParty();
+        chat(reason); open = false; releaseMovement(); flush(); disposeViews(); leaveTradeParty();
     }
     public function flush():Void {
         if (state == null) return;
@@ -330,7 +354,7 @@ class TradeController {
         }
         if ((state.phase == "complete" || state.phase == "cancelled") && reportedEnd != state.id) {
             reportedEnd = state.id; chat(state.phase == "complete" ? completionText() : state.error,state.phase == "complete");
-            open = false; releaseMovement(); view.dispose(); requestPopup.dispose(); leaveTradeParty();
+            open = false; releaseMovement(); disposeViews(); leaveTradeParty();
         }
         if (state.phase == "invited") requestPopup.update(now);
         if (open) view.update();
@@ -351,11 +375,16 @@ class TradeController {
         clearPresenceAttempt();
         if (!errorLogged) { errorLogged = true; TradeDiagnostics.log("Error: "+error); }
         if (state != null && state.active()) cancel("Trade stopped: "+error);
-        else { chat("Trade stopped: "+error); open = false; releaseMovement(); view.dispose(); requestPopup.dispose(); }
+        else { chat("Trade stopped: "+error); open = false; releaseMovement(); disposeViews(); }
+    }
+    function disposeViews():Void {
+        previewId=null; previewContent=null; previewUntil=0;
+        if(inv!=null)inv.clearCapacityPreview();
+        view.dispose(); requestPopup.dispose();
     }
     public function dispose():Void {
         clearPresenceAttempt();
-        open = false; releaseMovement(); view.dispose(); requestPopup.dispose(); outgoing = []; announcements = []; handledInvites = [];
+        open = false; releaseMovement(); disposeViews(); outgoing = []; announcements = []; handledInvites = [];
         partySetup = null; state = null; player = group = tradePartyGroup = null; inv = null; exchange = null; exchangeId = ""; pendingCommits = 0;
     }
 }

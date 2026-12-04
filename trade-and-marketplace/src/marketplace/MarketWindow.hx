@@ -36,8 +36,7 @@ class MarketWindow {
     var listingData:Array<Dynamic>=[];
     var listingStart=-1;
     var listingEnd=-1;
-    var rowLayouts:Array<Int->Void>=[];
-    var rowPresence:Array<Void->Void>=[];
+    var visibleRows:Map<Int,{node:Dynamic,layouts:Array<Int->Void>,presence:Array<Void->Void>}>=[];
     static inline var ROW_HEIGHT=68;
     var presenceLabels:Array<Void->Void>=[];
     var presenceCheckAt=0.0;
@@ -329,7 +328,7 @@ class MarketWindow {
         listingData=c.rows.copy();
         padding(content,0);size(content,674,listingData.length*ROW_HEIGHT);alignScrollContent(viewport,content);
         listingViewport=viewport;listingContent=content;listingScrollState=c.listingScrollState();
-        listingScrollRestored=false;listingStart=listingEnd=-1;rowLayouts=[];rowPresence=[];
+        listingScrollRestored=false;listingStart=listingEnd=-1;visibleRows.clear();
         tableLayouts.push(extra->{
             size(viewport,692+extra,806-contentY-60);size(content,674+extra,listingData.length*ROW_HEIGHT);
             inventoryScrollbar(viewport,692+extra);
@@ -354,31 +353,41 @@ class MarketWindow {
         if(start==listingStart&&end==listingEnd)return;
         listingStart=start;listingEnd=end;
         c.visibleListings(listingData.slice(start,end));
-        for(layout in rowLayouts)tableLayouts.remove(layout);
-        for(refresh in rowPresence)presenceLabels.remove(refresh);
         badges.hideTip();
-        for(child in children(listingContent))G.call("h2d.Object","remove",child);
-        var layouts=tableLayouts.length,presence=presenceLabels.length;
-        for(i in start...end)savedRow(listingData[i],i*ROW_HEIGHT,ROW_HEIGHT,i,listingContent);
-        rowLayouts=tableLayouts.slice(layouts);rowPresence=presenceLabels.slice(presence);
-        for(layout in rowLayouts)layout(tableExtra);
+        for (i in visibleRows.keys()) if (i<start || i>=end) {
+            var old=visibleRows[i];
+            for(layout in old.layouts)tableLayouts.remove(layout);
+            for(refresh in old.presence)presenceLabels.remove(refresh);
+            G.call("h2d.Object","remove",old.node);
+            visibleRows.remove(i);
+        }
+        for(i in start...end) if(!visibleRows.exists(i)) {
+            var l=tableLayouts.length,p=presenceLabels.length;
+            var node=savedRow(listingData[i],i*ROW_HEIGHT,ROW_HEIGHT,i,listingContent);
+            var layouts=tableLayouts.slice(l);
+            visibleRows[i]={node:node,layouts:layouts,presence:presenceLabels.slice(p)};
+            for(layout in layouts)layout(tableExtra);
+        }
     }
-    function savedRow(listing:Dynamic,y:Int,height:Int,index:Int,parent:Dynamic):Void {
+    function savedRow(listing:Dynamic,y:Int,height:Int,index:Int,parent:Dynamic):Dynamic {
+        var layoutsBefore=tableLayouts.length,presenceBefore=presenceLabels.length;
         stage="listing "+(index+1)+" data";
         var select=()->c.toggleListing(listing);
         try {
             var item=MarketExport.offer(listing);
             var price:Dynamic=G.field(listing,"price"),seller:Dynamic=G.field(listing,"seller");
             var priceText=MarketText.price(price);
-            row(item,y,height,priceText,G.text(G.field(seller,"characterName")),G.text(G.field(G.field(listing,"item"),"rarity")),c.listingOnline(listing),select,c.selected==listing,price,G.field(G.field(listing,"item"),"requiredLevel"),parent,listing);
+            return row(item,y,height,priceText,G.text(G.field(seller,"characterName")),G.text(G.field(G.field(listing,"item"),"rarity")),c.listingOnline(listing),select,c.selected==listing,price,G.field(G.field(listing,"item"),"requiredLevel"),parent,listing);
         } catch(error:Dynamic) {
             report(stage,error);
+            tableLayouts.resize(layoutsBefore);presenceLabels.resize(presenceBefore);
             if(partialRow!=null) {try G.call("h2d.Object","remove",partialRow)catch(_:Dynamic){}partialRow=null;}
             // Keep the listing selectable/removable even if its icon or tooltip cannot be drawn.
             var name=G.text(G.field(G.field(listing,"item"),"name"),"Listing");
             var fallback=button(name.substr(0,55)+" — details unavailable",6,y,664,select,"");
             G.call("h2d.Object","addChild",parent,[fallback]);absolute(parent,fallback);
             tableLayouts.push(extra->size(fallback,664+extra,36));
+            return fallback;
         }
     }
 
@@ -627,7 +636,7 @@ class MarketWindow {
         }
     }
 
-    function row(item:TradeItem,y:Int,height:Int,price:String,seller:String,rarity:String,online:Bool,action:Void->Void,selected:Bool,?listingPrice:Dynamic,?requiredLevel:Dynamic,?parent:Dynamic,?listing:Dynamic):Void {
+    function row(item:TradeItem,y:Int,height:Int,price:String,seller:String,rarity:String,online:Bool,action:Void->Void,selected:Bool,?listingPrice:Dynamic,?requiredLevel:Dynamic,?parent:Dynamic,?listing:Dynamic):Dynamic {
         stage="item row container";
         var root=parent==null?frame.container:parent, row=G.field(node("element",G.field(root,"dom"),[],"marketRow"+(sequence++)),"obj");
         partialRow=row;
@@ -699,12 +708,13 @@ class MarketWindow {
         G.call("ui.UIElement","set_onClick",row,[()->{if(!c.busy)action();}]);
         trade.ItemLinks.bind(row,item);
         partialRow=null;
+        return row;
     }
     function rememberListingScroll():Void {
         badges.hideTip();
         if(listingViewport!=null&&listingScrollRestored&&listingScrollState!=null)
             listingScrollState.offset=G.number(G.field(listingViewport,"scrollPosY"));
-        listingViewport=listingContent=null;listingScrollState=null;listingData=[];rowLayouts=[];rowPresence=[];
+        listingViewport=listingContent=null;listingScrollState=null;listingData=[];visibleRows.clear();
     }
     function applyDetailsLayout():Void {
         if(detailLayer!=null)position(detailLayer,tableExtra,0);

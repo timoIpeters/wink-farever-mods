@@ -34,7 +34,9 @@ class GroupApi implements GroupService {
     var now=0.;
     var nextMine=0.;
     var nextParty=0.;
+    var desiredParty:Null<String>; // Encoded once per changed observation, only when there is a listing.
     var appliedParty="";
+    var rosterDirty=true;
     var createBody="";
     var createId="";
     var createAt=0.;
@@ -54,7 +56,7 @@ class GroupApi implements GroupService {
             body:createBody,headers:["Idempotency-Key"=>createId]});
         generation=worker.session("","","");party=null;key="";own=null;ready=mineKnown=metadata=heartbeatAttempted=false;
         pending.clear();cooldown.clear();failures.clear();categories.clear();counts.clear();mineLoading=writing=false;
-        nextMine=nextParty=0;appliedParty="";createBody=createId="";resetBrowse();revision++;
+        nextMine=nextParty=0;desiredParty=null;rosterDirty=true;appliedParty="";createBody=createId="";resetBrowse();revision++;
     }
     function cleanup(id:String):Void worker.send({generation:generation,op:"cleanup",key:key,path:GroupProtocol.BASE+"/listings/"+id});
     public function pauseBrowse():Void {browseEpoch++;loading=false;}
@@ -103,7 +105,7 @@ class GroupApi implements GroupService {
         if(party==null||!ready)return;
         if(!metadata&&allowed("GET",GroupProtocol.BASE+"/categories")&&!hasPending(GroupProtocol.BASE+"/categories"))loadMetadata();
         if((own!=null||!mineKnown)&&!mineLoading&&now>=nextMine&&allowed("GET",GroupProtocol.BASE+"/listings/mine"))loadMine();
-        if(own!=null&&!writing&&!mineLoading&&now>=nextParty&&allowed("PATCH",GroupProtocol.BASE+"/listings/"+own.id+"/party"))syncParty();
+        if(own!=null&&rosterDirty&&!writing&&!mineLoading&&now>=nextParty&&allowed("PATCH",GroupProtocol.BASE+"/listings/"+own.id+"/party"))syncParty();
     }
     function hasPending(path:String):Bool {for(p in pending)if(p.path==path)return true;return false;}
     /** Public, optional decoration: a failed lookup must not interrupt group requests. */
@@ -139,6 +141,7 @@ class GroupApi implements GroupService {
                 var row=d.listing==null?null:GroupProtocol.listing(d.listing);
                 if(row!=null&&row.ownerId!=party.accountId)throw "Owner mismatch";
                 if(row!=null&&!validOwner(row)){cleanup(row.id);row=null;}
+                if(row!=null&&(own==null||own.id!=row.id)){appliedParty="";rosterDirty=true;}
                 var changed=!mineKnown||haxe.Json.stringify(own)!=haxe.Json.stringify(row);own=row;mineKnown=true;if(changed)revision++;
                 if(own!=null){createBody=createId="";}
                 if(done!=null)done();
@@ -147,17 +150,19 @@ class GroupApi implements GroupService {
     }
     function validOwner(row:GroupListing):Bool return party!=null&&GroupRules.partyError(party)==""&&party.partyId==row.partyId&&party.region==row.region&&party.accountId==row.ownerId;
     public function observe(p:GroupParty):Void {
-        party=GroupRules.clone(p);
+        if(GroupRules.sameParty(party,p))return;
+        party=GroupRules.clone(p);desiredParty=null;rosterDirty=true;
         if(own!=null&&!validOwner(own)){cleanup(own.id);own=null;revision++;}
     }
     function syncParty():Void {
-        var body=haxe.Json.stringify(GroupProtocol.roster(party));if(body==appliedParty)return;
+        if(desiredParty==null)desiredParty=haxe.Json.stringify(GroupProtocol.roster(party));
+        var body=desiredParty;if(body==appliedParty){rosterDirty=false;return;}
         var row=own;writing=true;nextParty=now+1;
         request("PATCH",GroupProtocol.BASE+"/listings/"+row.id+"/party",body,["If-Match"=>'"'+row.revision+'"'],(r,d)->{
             writing=false;nextParty=now+1;
             if(own==null||own.id!=row.id)return;
-            if(ok(r)){applyMutation(d,row);appliedParty=body;}
-            else {if(r.status==412){appliedParty="";loadMine();}else if(r.status==404||r.status==410){own=null;revision++;}onError(GroupProtocol.error(r));}
+            if(ok(r)){applyMutation(d,row);appliedParty=body;rosterDirty=(desiredParty!=body);}
+            else {if(r.status==412){rosterDirty=true;appliedParty="";loadMine();}else if(r.status==404||r.status==410){own=null;revision++;}onError(GroupProtocol.error(r));}
         });
     }
     function applyMutation(d:Dynamic,row:GroupListing):Void {
@@ -233,7 +238,7 @@ class GroupApi implements GroupService {
                 if(!GroupProtocol.uuid(d.id)||!Std.isOfType(d.revision,Int)||!Std.isOfType(d.closed,Bool)){done({value:null,error:"Unsupported Fareverly save response. Refresh before trying again."});return;}
                 var saved:GroupListing={id:d.id,revision:d.revision,ownerId:snapshot.accountId,partyId:snapshot.partyId,region:snapshot.region,
                     title:StringTools.trim(title),category:category,subcategory:categories[categoryId],members:snapshot.members,updatedAt:0,expiresAt:0,sample:false};
-                createBody=createId="";applyMutation(d,saved);appliedParty=haxe.Json.stringify(GroupProtocol.roster(snapshot));
+                createBody=createId="";applyMutation(d,saved);appliedParty=haxe.Json.stringify(GroupProtocol.roster(snapshot));rosterDirty=(desiredParty!=appliedParty);
                 done({value:own,error:own==null?"Your party changed. The listing has been closed.":""});
             }else {
                 if(id==null&&r.status!=0&&r.status!=429&&r.status<500){createBody=createId="";}

@@ -15,6 +15,11 @@ class GameAccess {
         "Warrior"=>{gfx:{id:"WarriorBanner",width:320.0,height:494.0,dx:0.0,dy:0.0}},"Mage"=>{gfx:{id:"MageBanner",width:317.0,height:496.0,dx:-3.0,dy:2.0}},
         "Rogue"=>{gfx:{id:"RogueBanner",width:308.0,height:510.0,dx:0.0,dy:0.0}},"Priest"=>{gfx:{id:"PriestBanner",width:324.0,height:493.0,dx:0.0,dy:0.0}}
     ];
+    static function embeddedWidth(name:String):Int {
+        var png=haxe.Resource.getBytes("group-finder/badges/"+name);
+        if(png==null)return 176; // Non-badge fixture (e.g. Marketplace cart).
+        var header=new haxe.io.BytesInput(png,16,4);header.bigEndian=true;return header.readInt32();
+    }
     public static function object(?parent:Dynamic):Dynamic {
         var obj:Dynamic={children:[],parent:parent,x:0.,y:0.,width:0,height:0,scaleX:1.,scaleY:1.};obj.dom={obj:obj,classes:[]};
         if(parent!=null)(cast parent.children:Array<Dynamic>).push(obj);return obj;
@@ -80,7 +85,7 @@ class GameAccess {
             case "pushDyn": (cast obj:Array<Dynamic>).push(args[0]);
             case "toTexture":
                 pngLoads.push(obj.resourceName);
-                var pixels=obj.resourceName=="supporter-diamond.png"?1254:176;
+                var pixels=embeddedWidth(obj.resourceName);
                 var texture=create("h3d.mat.Texture",[pixels,pixels]);texture.resourceName=obj.resourceName;texture;
             case "scaleToSize":obj.width=args[0];obj.height=args[1];null;
             case "drawTo":args[0].resourceName=obj.tile.texture.resourceName;args[0].sourceTexture=obj.tile.texture;null;

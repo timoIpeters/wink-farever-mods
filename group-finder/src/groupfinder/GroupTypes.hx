@@ -41,6 +41,15 @@ class GroupRules {
         if(party.members.length>=CAPACITY)return "Your party is full.";
         return "";
     }
+    public static function sameParty(a:Null<GroupParty>, b:GroupParty):Bool {
+        if (a == null || a.accountId != b.accountId || a.region != b.region || a.partyId != b.partyId
+            || a.nativePartyId != b.nativePartyId || a.leaderId != b.leaderId || a.members.length != b.members.length) return false;
+        for (i in 0...a.members.length) {
+            var x = a.members[i], y = b.members[i];
+            if (x.accountId != y.accountId || x.name != y.name || x.className != y.className || x.level != y.level || x.badge != y.badge) return false;
+        }
+        return true;
+    }
     public static function clone<T>(value:T):T return haxe.Json.parse(haxe.Json.stringify(value));
     public static function memberText(member:GroupMember):String
         return (member.className==""?"Class unavailable":member.className)+" • "+(member.level>0?"Lv. "+member.level:"Level unavailable");

@@ -134,7 +134,7 @@ class LogUploader {
         wake.release();
         // On normal game shutdown, persist the last handoffs without waiting
         // for a network request. The worker never holds saveMutex during HTTP.
-        try flush() catch (_:Dynamic) {}
+        try flush(#if farever_perf true #end) catch (_:Dynamic) {}
     }
 
     function shouldStop():Bool {
@@ -176,8 +176,10 @@ class LogUploader {
         try flush() catch (_:Dynamic) {}
     }
 
-    function flush():Void {
+    function flush(#if farever_perf shutdown:Bool=false #end):Void {
+        #if farever_perf var start=shutdown?haxe.Timer.stamp():0.; #end
         saveMutex.acquire();
+        #if farever_perf var acquired=shutdown?haxe.Timer.stamp():0.; #end
         try {
             try {
                 history.initialize();
@@ -213,6 +215,10 @@ class LogUploader {
             throw e;
         }
         saveMutex.release();
+        #if farever_perf
+        if(shutdown)trace("[Farever perf] DPS shutdown: "+Math.round((acquired-start)*1000)+" ms waiting for saved history, "
+            +Math.round((haxe.Timer.stamp()-acquired)*1000)+" ms flushing pending writes");
+        #end
     }
 
     function progress():Void {

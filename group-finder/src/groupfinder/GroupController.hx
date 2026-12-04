@@ -28,7 +28,6 @@ class GroupController {
     var seenRequests=-1;
     var loading=false;
     var generation=0;
-    var partyKey="";
     public var now(default,null)=0.;
     public var traveling(default,null)=false;
     var transferParty:Null<GroupParty>;
@@ -38,7 +37,7 @@ class GroupController {
     var ownedListingId:Null<String>;
     var localPlayer:Dynamic;
     var ignored:Map<String,Bool>=[];
-    var ignoredKey="";
+    var lastIgnored:Array<String>=[];
     var received:Map<String,Float>=[];
     var badgeCache:Map<String,{badge:Null<String>,until:Float}>=[];
     var badgeEpoch=0;
@@ -60,9 +59,16 @@ class GroupController {
     public function visibleListings(?category:String):Array<GroupListing>
         return rows.filter(row->!ignored.exists(row.ownerId)&&(category==null||row.category==category));
     function syncIgnored():Void {
-        var ids=GroupGame.ignoredAccounts(localPlayer);ids.sort(Reflect.compare);
-        var key=ids.join("\n");if(key==ignoredKey)return;
-        ignoredKey=key;ignored=[for(id in ids)id=>true];view.dirty=true;
+        var ids=GroupGame.ignoredAccounts(localPlayer);
+        if(ids.length==lastIgnored.length) {
+            var same=true;
+            for(i in 0...ids.length)if(ids[i]!=lastIgnored[i]){same=false;break;}
+            if(same)return;
+        }
+        lastIgnored=ids;
+        var next=[for(id in ids)id=>true];
+        for(id in next.keys())if(!ignored.exists(id)){ignored=next;view.dirty=true;return;}
+        for(id in ignored.keys())if(!next.exists(id)){ignored=next;view.dirty=true;return;}
     }
     /** connectTo tears down native objects without ending the game session. */
     public function beginTravel():Void {
@@ -98,13 +104,13 @@ class GroupController {
                 if(party!=null&&(party.accountId!=next.accountId||party.region!=next.region))disconnect();
                 localPlayer=me;syncIgnored();
                 if(next.members.length>1||(party!=null&&party.partyId!=next.partyId))cancelOutgoing(next);
-                var first=party==null;party=next;
+                var first=party==null, changed=!GroupRules.sameParty(party,next);party=next;
                 transferParty=null;
-                var key=haxe.Json.stringify(next);if(key!=partyKey){partyKey=key;view.dirty=true;}
+                if(changed)view.dirty=true;
                 if(mock!=null){mock.observe(next);mock.examples(next.region,true);}
                 else {
                     if(first)live.connect(next,GroupLogin.readKey());
-                    live.observe(next);
+                    else if(changed)live.observe(next);
                 }
             }
         }
@@ -338,8 +344,8 @@ class GroupController {
         cancelOutgoing();
         for(r in requests.rows)if(r.incoming&&(r.state=="pending"||r.state=="invited"))sendState(r,"closed");
         if(mock!=null&&party!=null)mock.disconnect(party.accountId);if(live!=null)live.disconnect();
-        if(login!=null)login.end();generation++;party=null;partyKey="";rows=[];seenRevision=-1;busy=loading=false;
-        localPlayer=null;ignored.clear();ignoredKey="";received.clear();
+        if(login!=null)login.end();generation++;party=null;rows=[];seenRevision=-1;busy=loading=false;
+        localPlayer=null;ignored.clear();lastIgnored=[];received.clear();
         requests.reset();ownedListingId=null;sampleNumber=0;page="browse";editingId=null;message="";pendingDelete=null;close();
     }
     public function fail(error:Dynamic):Void {GroupFinderMod.report(Std.string(error));close();}

@@ -9,6 +9,7 @@ private typedef TimelineUse = {event:TimelineEvent, context:Dynamic, previousCon
 
 /** Passive client observations. Never evaluates a skill, rolls RNG, or changes combat. */
 class NativeTimeline {
+    #if farever_perf static final pollSample=new modperf.WorkSample("DPS: local skill poll"); #end
     public final journal:CombatTimeline;
     var config:MeterConfig.MeterSettings;
     var hero:Dynamic;
@@ -58,12 +59,14 @@ class NativeTimeline {
             }
         }
         if (active && now - lastPoll >= .05) {
+            #if farever_perf var start=haxe.Timer.stamp(); #end
             lastPoll = now;
             // Small local skill cache; independent of HUD visibility and More Settings.
             var skills = G.array(G.field(hero, "weaponSkills"));
             for (s in G.array(G.field(hero, "skills"))) if (skills.indexOf(s) < 0) skills.push(s);
             for (s in skills) if (G.field(s, "owner") == hero)
                 highlight(s, G.call("st.skill.Skill", "shouldHighlight", s) == true);
+            #if farever_perf pollSample.end(start,skills.length); #end
         }
         journal.update(now);
     }

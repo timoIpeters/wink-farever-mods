@@ -17,6 +17,7 @@ typedef TimelineSpan = {stream:String, start:Float, end:Float, me:String, throug
 
 /** Append-only event journal. Completed batches are handed off, never copied each frame. */
 class CombatTimeline {
+    #if farever_perf static final appendSample=new modperf.WorkSample("DPS: journal append"); #end
     public static inline var BATCH_SIZE = 256;
     public final stream:String;
     public final epoch:Float;
@@ -34,12 +35,14 @@ class CombatTimeline {
         return {seq:0, time:0, kind:kind, source:source, target:target, skill:skill};
     public function reserve(now:Float):{seq:Int, time:Float} return {seq:++sequence, time:now - epoch};
     public function append(e:TimelineEvent, now:Float):Void {
+        #if farever_perf var start=haxe.Timer.stamp(); #end
         if (events.length == 0) initial = [for (v in active) Reflect.copy(v)];
         if (e.seq == 0) { var order = reserve(now); e.seq = order.seq; e.time = order.time; }
         if (!Math.isFinite(e.time)) return;
         events.push(e);
         applyState(active, e);
         if (events.length >= BATCH_SIZE) flush(now);
+        #if farever_perf appendSample.end(start,1); #end
     }
     public static function stateKey(e:TimelineEvent):String
         return e.kind.indexOf("proc_") == 0 ? "proc:" + e.source + ":" + e.skill : "status:" + e.instance;
