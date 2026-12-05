@@ -11,6 +11,7 @@ class DisplayHit {
     public var skillId:String;
     public var amount:Float;
     public var critical:Bool;
+    public var attack:Null<Bool>;
     public var blocker:String;
     public var affinity:String;
     public var damageType:String;
@@ -23,6 +24,7 @@ class DisplayHit {
         blocker = G.text(G.field(info, "blocker"));
         skillId = G.text(G.field(info, "skill")); // May be present on a local call only.
         if (!damage) return;
+        attack = G.field(info, "attack");
         damageType = "unclassified";
         try {
             var id = G.call("st.skill.DamageInfo", "get_affinity", info);

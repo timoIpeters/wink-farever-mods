@@ -93,6 +93,7 @@ class GameAccess {
     public static function staticCall(type:String, name:String, args:Array<Dynamic>):Dynamic return switch (type + "." + name) {
         case "hxbit._Weak.Weak_Impl_.resolve": globals["weak:" + Std.string(args[0])];
         case "HSkill.isMagic": args[0] == "Fire";
+        case "HSkill.isBaseAttack": field(args[0], "baseAttack");
         case "HSkill.isPhysical": args[0] == "Slash";
         case "GameApp.get": globals["GameApp"];
         case "HSkill.getStepEffectVal":

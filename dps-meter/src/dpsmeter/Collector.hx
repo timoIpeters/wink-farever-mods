@@ -267,30 +267,30 @@ class Collector {
         // or a summon returning to view must not become another cast.
     }
     public function combatEnter(uid:String, now:Float):Void {
-        frames.flush(now, true);
-        if (uid == model.me) {
-            refreshPhrixes(now);
-            // Capture the current objective before a new attempt's opening
-            // hit, even when entry occurs between the regular roster polls.
-            if (model.dungeonBoss != null) refreshDungeonBoss(G.field(layer, "isRift") == true);
-        }
+        if (uid == "" || uid != model.me) return;
+        if (!model.inCombat) frames.flush(now, true);
+        refreshPhrixes(now);
+        // Capture the current objective before a new attempt's opening
+        // hit, even when entry occurs between the regular roster polls.
+        if (model.dungeonBoss != null) refreshDungeonBoss(G.field(layer, "isRift") == true);
         model.onCombatEnter(uid, now);
     }
     public function dungeonVictory(context:Dynamic, now:Float):Void {
-        frames.flush(now, true);
         if (!config.enabled || hero == null || context == null || G.field(context, "simulatingServer") == true
             || G.field(hero, "layer") != layer || G.field(context, "layer") != layer) return;
         var activity = G.field(layer, "mainActivity");
         if (activity == null || G.field(context, "activity") != activity) return;
         var personal = G.call("st.Player", "getActivityContext", G.field(hero, "player"), [activity]);
         if (context != personal && context != G.field(activity, "globalCtx")) return;
+        frames.flush(now, true);
         refreshDungeonBoss(G.field(layer, "isRift") == true);
         model.onDungeonVictory(now);
     }
     public function combatExit(uid:String, now:Float):Void {
+        if (uid != model.me && model.inCombat) return;
         frames.flush(now, true);
         if (uid == model.me) refreshPhrixes(now);
-        else if (model.inCombat || model.current == null || !model.party.exists(uid)) return;
+        else if (model.current == null || !model.party.exists(uid)) return;
         // A phase/death update can arrive between roster polls and this RPC.
         if (model.dungeonBoss != null) refreshDungeonBoss(G.field(layer, "isRift") == true);
         var displayed = model.displayedFight();
