@@ -464,7 +464,7 @@ class MinimapMarkers {
                     }
                     kind = enemyKinds[id];
                     if (kind == "") continue;
-                    sparkling = (kind == "enemy" || kind == "boss") && EnemyMarkers.highlighted(id, flags);
+                    sparkling = (kind == "enemy" || kind == "boss") && EnemyMarkers.highlighted(flags);
                 }
             }
             if (point == null) point = {kind: kind, x: px, y: py, z: G.number(G.field(unit, "posz"), Math.NaN), sparkling: sparkling, entity: unit,

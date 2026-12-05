@@ -9,17 +9,9 @@ class EnemyMarkers {
 
     public function new() {}
 
-    public static function highlighted(id:String, flags:Int):Bool {
-        if ((flags & ((1 << 3) | (1 << 22))) != 0) return true; // Elite or Spark
-        // These variants lack Spark. Unique alone also matches ordinary named enemies.
-        return switch id {
-            case "Elemental_Z3W_Earth_U",          // Sparkling Sparkle
-                 "Bagon_Heavy_Lava_Z4W_Crescent_U", // Yet'Itus
-                 "Bagon_Heavy_Lava_Z4W_Book_U",     // Yet'Ikal
-                 "OgreBagon_Lava_Z4W_Claw_U":       // Yet'Yran
-                true;
-            default: false;
-        };
+    public static inline function highlighted(flags:Int):Bool {
+        // The native Elite, Unique and Spark flags each qualify a hostile for the yellow ring.
+        return (flags & ((1 << 3) | (1 << 6) | (1 << 22))) != 0;
     }
 
     public function kind(inf:Dynamic, kills:Int, hideCompleted:Bool, hideMastered:Bool, hideTargetDummies:Bool):String {

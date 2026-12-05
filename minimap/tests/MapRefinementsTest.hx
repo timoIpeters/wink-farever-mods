@@ -22,14 +22,14 @@ class MapRefinementsTest {
         checks++;
         if (Math.abs(a-b) > 0.000001) throw message + ': expected ' + b + ', got ' + a;
     }
-    static function sparklingEnemyMarkers():Void {
+    static function highlightedEnemyMarkers():Void {
         var level = 'World/W1_Siagarta';
         var markers = new MinimapMarkers({}, {}, {}, level, 1., null, new minimap.MainMapIconCache([]));
         var units = [
             {id:'Bear_Z4W', flags:0x80400, gold:false},
             {id:'Bear_Z4W_U', flags:0x4804c0, gold:true},
             {id:'Elemental_Z3W_Earth_U', flags:0xc0, gold:true},
-            {id:'Dog_Z3W_RamPatrol01', flags:0xc0, gold:false},
+            {id:'Dog_Z3W_RamPatrol01', flags:0xc0, gold:true}, // Chase, a Unique enemy outside Ismud
             // Ismud's three named lava variants and their ordinary counterparts.
             {id:'Bagon_Heavy_Lava_Z4W_Crescent_U', flags:0x80440, gold:true}, // Yet'Itus
             {id:'Bagon_Heavy_Lava_Z4W_Crescent', flags:0x80400, gold:false},
@@ -51,11 +51,11 @@ class MapRefinementsTest {
         for (i in 0...units.length)
             eq(markers.mapIconMarkers[i].key, units[i].gold ? 'enemy:spark' : 'enemy', 'Marker tile for ' + units[i].id);
         eq(G.shapes.filter(c -> c.name == 'beginFill' && c.args[0] == minimap.LandmarkIcons.SPARKLING_COLOR).length,
-            1, 'Sparkling enemies reuse the same baked gold ring');
+            1, 'Unique and sparkling enemies reuse the same baked gold ring');
     }
 
     static function main():Void {
-        sparklingEnemyMarkers();
+        highlightedEnemyMarkers();
         var region = {id:'region', type:1};
         var cave = {id:'cave', type:2};
         var progress:Dynamic = {lockedZone:'region', lockedElement:'tower', unexploredZone:'cave'};
