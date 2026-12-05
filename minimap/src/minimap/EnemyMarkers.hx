@@ -9,10 +9,10 @@ class EnemyMarkers {
 
     public function new() {}
 
-    public static function highlighted(inf:Dynamic):Bool {
-        // Native Unit flags: Elite (bit 3) and Spark (bit 22).
-        // This is only used for hostile enemy/boss markers, never pet alerts.
-        return (G.integer(G.field(inf, "flags")) & ((1 << 3) | (1 << 22))) != 0;
+    public static function highlighted(id:String, flags:Int):Bool {
+        // Elite and Spark both get a gold ring. This Sparkling Sparkle variant
+        // only has Unique and Dungeon set, which it shares with ordinary named foes.
+        return (flags & ((1 << 3) | (1 << 22))) != 0 || id == "Elemental_Z3W_Earth_U";
     }
 
     public function kind(inf:Dynamic, kills:Int, hideCompleted:Bool, hideMastered:Bool, hideTargetDummies:Bool):String {

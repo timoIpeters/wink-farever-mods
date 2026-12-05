@@ -8,8 +8,8 @@ class MainMapFilters {
     public static final CATEGORIES:Array<MapFilterCategory> = [
         category("ore", "Ore", "ore", ["copper", "iron", "tin", "tungstene"], ["Copper", "Iron", "Tin", "Tungstene"]),
         category("plants", "Plants", "plant", ["madrigold", "lavendula", "ancientThyme", "zealotus"], ["Madrigold", "Lavendula", "Ancient Thyme", "Zealotus"]),
-        category("enemies", "Enemies", "enemy", ["regular", "boss", "targetDummy", "completed", "mastered"],
-            ["Regular enemies", "Bosses and elites", "Target dummies", "Codex partially completed", "Codex mastery completed"]),
+        category("enemies", "Enemies", "enemy", ["regular", "sparkling", "boss", "targetDummy", "completed", "mastered"],
+            ["Regular enemies", "Sparkling enemies", "Bosses and elites", "Target dummies", "Codex partially completed", "Codex mastery completed"]),
         category("companions", "Companions", "companion", ["regular", "sparkling", "collected"], ["Regular companions", "Sparkling companions", "Collected companions"]),
         category("activities", "Activities", "activity", ["activity", "ascension", "dungeon", "rifts", "soulstone", "completed"],
             ["Activities", "Ascensions", "Dungeons", "Rifts", "Soulstones", "Completed activities"]),
@@ -150,7 +150,7 @@ class MainMapFilters {
     public function accepts(point:MapPoint):Bool return switch point.kind {
         // Party membership takes precedence when a party member is also a friend.
         case "player": enabled("players") && enabled("players", point.partyMember == true ? "party" : point.friend == true ? "friends" : "regular");
-        case "enemy": enabled("enemies", "regular");
+        case "enemy": enabled("enemies", point.sparkling == true ? "sparkling" : "regular");
         case "boss", "targetDummy": enabled("enemies", point.kind);
         case "companion": enabled("companions", point.sparkling == true ? "sparkling" : "regular");
         case "activity", "ascension", "dungeon", "soulstone": enabled("activities") && enabled("activities", point.kind);

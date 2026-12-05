@@ -22,7 +22,33 @@ class MapRefinementsTest {
         checks++;
         if (Math.abs(a-b) > 0.000001) throw message + ': expected ' + b + ', got ' + a;
     }
+    static function sparklingEnemyMarkers():Void {
+        var level = 'World/W1_Siagarta';
+        var markers = new MinimapMarkers({}, {}, {}, level, 1., null, new minimap.MainMapIconCache([]));
+        var units = [
+            {id:'Bear_Z4W', flags:0x80400},              // Brown Bear
+            {id:'Bear_Z4W_U', flags:0x4804c0},           // Sparkling Bear
+            {id:'Elemental_Z3W_Earth_U', flags:0xc0},    // Sparkling Sparkle
+            {id:'Dog_Z3W_RamPatrol01', flags:0xc0}       // Chase
+        ];
+        markers.layer = {units:[for (i in 0...units.length)
+            {family:'enemy', inf:units[i], kind:units[i].id, posx:i * 5., posy:0., posz:0.}]};
+        markers.rifts = new minimap.RiftMarkers(level);
+        var config = BigMapTest.config();
+        config.showEnemies = true;
+        var points = markers.collect({}, config, 0., 0., 50.);
+        eq(points.length, 4, 'All hostile variants are collected');
+        G.recordShapes = true; G.shapes = [];
+        markers.draw(points, 1.);
+        G.recordShapes = false;
+        eq([for (m in markers.mapIconMarkers) m.key].join(','), 'enemy,enemy:spark,enemy:spark,enemy',
+            'Sparkling enemies use the gold-ring tile even when nearby ordinary enemies share their flags');
+        eq(G.shapes.filter(c -> c.name == 'beginFill' && c.args[0] == minimap.LandmarkIcons.SPARKLING_COLOR).length,
+            1, 'Both sparkling enemies reuse the same baked gold ring');
+    }
+
     static function main():Void {
+        sparklingEnemyMarkers();
         var region = {id:'region', type:1};
         var cave = {id:'cave', type:2};
         var progress:Dynamic = {lockedZone:'region', lockedElement:'tower', unexploredZone:'cave'};

@@ -50,6 +50,11 @@ class SharedMapFiltersTest {
         main.setEnabled('enemies', 'regular', false); hud.bind(c);
         eq(hud.accepts({kind:'enemy', x:0, y:0, z:0}), false, 'Minimap uses shared regular-enemy subtype');
         eq(hud.accepts({kind:'boss', x:0, y:0, z:0}), true, 'Bosses retain their own subtype');
+        var sparkling:minimap.MapPoint = {kind:'enemy', sparkling:true, x:0, y:0, z:0};
+        eq(main.accepts(sparkling) && hud.accepts(sparkling), true, 'Hiding regular enemies keeps sparkling enemies on both maps');
+        main.setEnabled('enemies', 'sparkling', false); hud.bind(c);
+        eq(main.accepts(sparkling) || hud.accepts(sparkling), false, 'The sparkling enemy filter applies to both maps');
+        main.setEnabled('enemies', 'sparkling', true); hud.bind(c);
         main.setEnabled('activities', 'rifts', false); hud.bind(c);
         eq(hud.accepts({kind:'riftPortal', x:0, y:0, z:0}), false, 'Rift subtype hides minimap rifts');
         main.setEnabled('companions', 'sparkling', false); hud.bind(c);
