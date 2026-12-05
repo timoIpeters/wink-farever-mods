@@ -26,25 +26,32 @@ class MapRefinementsTest {
         var level = 'World/W1_Siagarta';
         var markers = new MinimapMarkers({}, {}, {}, level, 1., null, new minimap.MainMapIconCache([]));
         var units = [
-            {id:'Bear_Z4W', flags:0x80400},              // Brown Bear
-            {id:'Bear_Z4W_U', flags:0x4804c0},           // Sparkling Bear
-            {id:'Elemental_Z3W_Earth_U', flags:0xc0},    // Sparkling Sparkle
-            {id:'Dog_Z3W_RamPatrol01', flags:0xc0}       // Chase
+            {id:'Bear_Z4W', flags:0x80400, gold:false},
+            {id:'Bear_Z4W_U', flags:0x4804c0, gold:true},
+            {id:'Elemental_Z3W_Earth_U', flags:0xc0, gold:true},
+            {id:'Dog_Z3W_RamPatrol01', flags:0xc0, gold:false},
+            // Ismud's three named lava variants and their ordinary counterparts.
+            {id:'Bagon_Heavy_Lava_Z4W_Crescent_U', flags:0x80440, gold:true}, // Yet'Itus
+            {id:'Bagon_Heavy_Lava_Z4W_Crescent', flags:0x80400, gold:false},
+            {id:'Bagon_Heavy_Lava_Z4W_Book_U', flags:0x80440, gold:true},    // Yet'Ikal
+            {id:'Bagon_Heavy_Lava_Z4W_Book', flags:0x80400, gold:false},
+            {id:'OgreBagon_Lava_Z4W_Claw_U', flags:0x80440, gold:true},     // Yet'Yran
+            {id:'OgreBagon_Lava_Z4W_Claw', flags:0x80400, gold:false}
         ];
         markers.layer = {units:[for (i in 0...units.length)
-            {family:'enemy', inf:units[i], kind:units[i].id, posx:i * 5., posy:0., posz:0.}]};
+            {family:'enemy', inf:{id:units[i].id, flags:units[i].flags}, kind:units[i].id, posx:i * 5., posy:0., posz:0.}]};
         markers.rifts = new minimap.RiftMarkers(level);
         var config = BigMapTest.config();
         config.showEnemies = true;
         var points = markers.collect({}, config, 0., 0., 50.);
-        eq(points.length, 4, 'All hostile variants are collected');
+        eq(points.length, units.length, 'All hostile variants are collected');
         G.recordShapes = true; G.shapes = [];
         markers.draw(points, 1.);
         G.recordShapes = false;
-        eq([for (m in markers.mapIconMarkers) m.key].join(','), 'enemy,enemy:spark,enemy:spark,enemy',
-            'Sparkling enemies use the gold-ring tile even when nearby ordinary enemies share their flags');
+        for (i in 0...units.length)
+            eq(markers.mapIconMarkers[i].key, units[i].gold ? 'enemy:spark' : 'enemy', 'Marker tile for ' + units[i].id);
         eq(G.shapes.filter(c -> c.name == 'beginFill' && c.args[0] == minimap.LandmarkIcons.SPARKLING_COLOR).length,
-            1, 'Both sparkling enemies reuse the same baked gold ring');
+            1, 'Sparkling enemies reuse the same baked gold ring');
     }
 
     static function main():Void {

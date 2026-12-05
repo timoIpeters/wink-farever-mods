@@ -11,7 +11,7 @@ class EnemyMarkersTest {
     static function main():Void {
         var markers = new EnemyMarkers();
         eq(EnemyMarkers.highlighted("", 0), false, "missing definition has no yellow ring");
-        for (flags in [0, 1, 4, 16, 32, 64])
+        for (flags in [0, 1, 4, 16, 32, 64, 0x80440])
             eq(EnemyMarkers.highlighted("Other", flags), false, "ordinary and non-elite boss flags do not add a ring");
         for (flags in [8, 8 | 16, 8 | 32, 1 << 22, (1 << 22) | 8])
             eq(EnemyMarkers.highlighted("Other", flags), true, "elites and sparkling variants share the yellow ring");

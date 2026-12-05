@@ -10,9 +10,16 @@ class EnemyMarkers {
     public function new() {}
 
     public static function highlighted(id:String, flags:Int):Bool {
-        // Elite and Spark both get a gold ring. This Sparkling Sparkle variant
-        // only has Unique and Dungeon set, which it shares with ordinary named foes.
-        return (flags & ((1 << 3) | (1 << 22))) != 0 || id == "Elemental_Z3W_Earth_U";
+        if ((flags & ((1 << 3) | (1 << 22))) != 0) return true; // Elite or Spark
+        // These variants lack Spark. Unique alone also matches ordinary named enemies.
+        return switch id {
+            case "Elemental_Z3W_Earth_U",          // Sparkling Sparkle
+                 "Bagon_Heavy_Lava_Z4W_Crescent_U", // Yet'Itus
+                 "Bagon_Heavy_Lava_Z4W_Book_U",     // Yet'Ikal
+                 "OgreBagon_Lava_Z4W_Claw_U":       // Yet'Yran
+                true;
+            default: false;
+        };
     }
 
     public function kind(inf:Dynamic, kills:Int, hideCompleted:Bool, hideMastered:Bool, hideTargetDummies:Bool):String {
