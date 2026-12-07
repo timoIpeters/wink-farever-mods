@@ -1,7 +1,7 @@
 {
-  "project": "minimap",
-  "version": "2.4.4",
-  "commit": "f0fb4c2d6e58dd6604d7c124035ab0d070f2544a",
-  "notes": "Fixed an issue where regular Crystalflopper critters appeared as sparkling critters\nFixed an issue where markers would move unexpectedly when the player moves far away from them",
+  "project": "item-utilities",
+  "version": "1.15.8",
+  "commit": "723db7d1d132b6f245248468f77442e814068917",
+  "notes": "- Fixed an issue where the talent preset buttons overlapped with the new talent trees\n- Fixed an issue where talent presets didn't work after the Dec. 3 update\n- Talent presets now apply instantly",
   "dry_run": false
 }
