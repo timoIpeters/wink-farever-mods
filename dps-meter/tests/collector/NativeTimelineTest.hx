@@ -75,6 +75,12 @@ class NativeTimelineTest {
         var partyRow = rows("damage")[4];
         check(partyRow.source == "ally" && partyRow.target == "boss" && partyRow.amount == hit._amount
             && dpsmeter.DetailedReport.matches(partyRow, "me", "outgoing"), "Party hits are recorded and can be filtered as damage dealt");
+        var mixed = new dpsmeter.DisplayHit({source:DisplayFixture.weak(hero), amount:13., critical:true}, true);
+        mixed.skillId = "Poison"; mixed.originId = "Poison application";
+        recorder.damage(boss, mixed, now + 3);
+        var named = rows("damage")[5];
+        check(named.skill == "Poison" && named.origin == "Poison application" && named.amount == 13 && named.critical,
+            "Detailed report keeps the matched IDs even without a surviving skill instance");
         var attr:Dynamic = {unit:hero, health:900., __host:{isSyncingProperty:26}};
         recorder.health(attr, 950); check(rows("health_loss").length == 0, "Passive health regeneration creates no healing timeline row");
         recorder.health(attr, 800);

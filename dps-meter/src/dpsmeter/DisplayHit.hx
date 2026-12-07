@@ -7,18 +7,21 @@ import dpsmeter.GameAccess as G;
 class DisplayHit {
     public var source:Dynamic;
     public var sourceId:String;
+    public var incomingOnly:Bool = false;
     public var skill:Dynamic;
     public var skillId:String;
+    public var originId:String = "";
+    public var unmatched:String = "";
     public var amount:Float;
     public var critical:Bool;
     public var attack:Null<Bool>;
     public var blocker:String;
     public var affinity:String;
     public var damageType:String;
-    public function new(info:Dynamic, damage:Bool) {
+    public function new(info:Dynamic, damage:Bool, ?resolvedSource:Dynamic) {
         var weak = G.field(info, "source");
         sourceId = G.text(weak);
-        source = resolve(weak);
+        source = resolvedSource != null ? resolvedSource : resolve(weak);
         amount = G.number(G.field(info, "amount"));
         critical = G.field(info, "critical") == true;
         blocker = G.text(G.field(info, "blocker"));
@@ -33,6 +36,10 @@ class DisplayHit {
             else if (id != null) damageType = DamageBreakdown.classify(
                 G.staticCall("HSkill", "isPhysical", [id]), G.staticCall("HSkill", "isMagic", [id]));
         } catch (_:Dynamic) {} // Losing a label must never lose the amount.
+    }
+    public inline function fallbackSkill():String {
+        if (skillId != "") return skillId;
+        return attack == true ? "Basic attack (unspecified)" : "Unknown damage";
     }
     public static function resolve(weak:Dynamic):Dynamic {
         // The native resolver takes a boxed I64. Never round-trip through a number/string.

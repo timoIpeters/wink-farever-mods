@@ -13,6 +13,7 @@ class Collector {
     var hero:Dynamic;
     var layer:Dynamic;
     var lastRoster:Float = -1;
+    var nextDamageDiagnostic:Float = 0;
     var lastGroupSeen:Float = -1;
     var groupMembers:Map<String, Bool> = [];
     var profileRefresh:Map<String, Float> = [];
@@ -39,7 +40,10 @@ class Collector {
         this.config = config;
         frames = new DamageFrames((target, hit, now) -> {
             if (timeline != null) try timeline.damage(target, hit, now) catch (error:Dynamic) timeline.report(error);
-            try damage(target, hit, now) catch (_:Dynamic) interruptRecording();
+            if (!hit.incomingOnly) try damage(target, hit, now) catch (_:Dynamic) interruptRecording();
+        }, (target, now) -> {
+            coverage.death(target);
+            model.onTargetDeath(G.uid(target), now);
         });
         this.timeline = timeline;
         if (timeline != null) timeline.partyActor = partyActor;
@@ -151,10 +155,25 @@ class Collector {
         model.interruptRecording();
         coverage = new NativeEncounterCoverage();
     }
+    /** The local client supplies outgoing damage only for its own hero and controlled units.
+        Incoming hits on the hero still belong in the personal timeline. */
+    public function displayDamage(target:Dynamic, info:Dynamic, now:Float):Void {
+        var weak = G.field(info, "source");
+        var source = DisplayHit.resolve(weak);
+        var sourceId = G.text(weak);
+        var mine = sourceId != "" && sourceId != "0" && sourceId == model.me;
+        if (!mine && source != null) {
+            mine = source == hero || G.field(G.field(source, "player"), "isMe") == true;
+            if (!mine && G.field(source, "player") == null)
+                mine = G.call(hl.Type.getDynamic(source).getTypeName(), "isUnderMyControl", source) == true;
+        }
+        if (!mine && (hero == null || target != hero || timeline == null)) return;
+        var hit = new DisplayHit(info, true, source);
+        hit.incomingOnly = !mine;
+        frames.packet(target, hit, now);
+    }
     public function targetDeath(target:Dynamic, now:Float):Void {
-        frames.flush(now, true);
-        coverage.death(target);
-        model.onTargetDeath(G.uid(target), now);
+        frames.death(target, now);
     }
     /** Count the server-replicated execution of a passive infusion/enchant.
         One proc may hit several targets or play multiple client steps. Do not
@@ -268,7 +287,9 @@ class Collector {
     }
     public function combatEnter(uid:String, now:Float):Void {
         if (uid == "" || uid != model.me) return;
-        if (!model.inCombat) frames.flush(now, true);
+        // Entry can arrive between the opening hit and its display packet. Both belong
+        // to this encounter; keep the original timestamps and finish matching normally.
+        if (!model.inCombat) frames.flush(now);
         refreshPhrixes(now);
         // Capture the current objective before a new attempt's opening
         // hit, even when entry occurs between the regular roster polls.
@@ -287,10 +308,9 @@ class Collector {
         model.onDungeonVictory(now);
     }
     public function combatExit(uid:String, now:Float):Void {
-        if (uid != model.me && model.inCombat) return;
+        if (uid != model.me && (model.inCombat || model.current == null || !model.party.exists(uid))) return;
         frames.flush(now, true);
         if (uid == model.me) refreshPhrixes(now);
-        else if (model.current == null || !model.party.exists(uid)) return;
         // A phase/death update can arrive between roster polls and this RPC.
         if (model.dungeonBoss != null) refreshDungeonBoss(G.field(layer, "isRift") == true);
         var displayed = model.displayedFight();
@@ -541,8 +561,16 @@ class Collector {
             // avoiding a 4 Hz polling gap or a full unit scan for each hit.
             refreshRiftGates();
         }
-        var skillId = NativeCasts.id(NativeCasts.origin(owner.skill));
-        if (skillId == "") skillId = damage.skillId == "" ? "Unknown damage" : damage.skillId;
+        var skillId = damage.originId;
+        if (skillId == "" || owner.skill != damage.skill) {
+            var origin = NativeCasts.id(NativeCasts.origin(owner.skill));
+            if (origin != "") skillId = origin;
+        }
+        if (skillId == "") skillId = damage.fallbackSkill();
+        if (config.debug && uid == model.me && damage.skillId == "" && damage.unmatched != "" && now >= nextDamageDiagnostic) {
+            nextDamageDiagnostic = now + 2;
+            trace('[DPS Meter] Personal damage: ${damage.amount}, ${damage.affinity}, attack=${damage.attack}: ${damage.unmatched}');
+        }
         // Remote heroes may not have populated equipment caches. As in the
         // original meter, an observed class skill can fill in their class.
         var attributed = model.profiles[uid];

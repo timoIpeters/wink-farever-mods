@@ -119,8 +119,10 @@ class NativeTimeline {
     }
     public function damage(receiver:Dynamic, hitData:DisplayHit, now:Float):Void {
         if (!enabled() || G.field(receiver, "simulatingServer") == true) return;
-        var e = hit("damage", hitData.source, receiver, hitData.skill, hitData.skillId, hitData.sourceId);
+        var e = hit("damage", hitData.source, receiver, hitData.skill, hitData.fallbackSkill(), hitData.sourceId);
         if (e == null) return;
+        if (hitData.skillId != "") e.skill = hitData.skillId;
+        if (hitData.originId != "") e.origin = hitData.originId;
         var blocker = hitData.blocker;
         var avoided = blocker == "DamageDodge" || blocker == "InvulnerableHit";
         e.kind = avoided ? "avoided" : "damage";

@@ -59,8 +59,86 @@ class DecemberCombatTest {
         frames.flush(7.13);
         check(hits[156].skill == null, "A known ability cannot use even a lone weapon swing effect");
     }
+    static function skillAttribution():Void {
+        var me:Dynamic = {__uid:"9007199254740993", player:{isMe:true}, name:"Local"};
+        var target:Dynamic = {__uid:"777"};
+        var proxy:Dynamic = {__uid:"777"};
+        var hits:Array<DisplayHit> = [], ordered:Array<String> = [];
+        var frames = new DamageFrames((_, hit, _) -> { hits.push(hit); ordered.push("amount"); },
+            (_, _) -> ordered.push("death"));
+        function skill(id:String, ?origin:Dynamic):Dynamic {
+            return {__type:"st.skill.Skill", owner:me, kind:id, origin:origin, inf:{baseAttack:false}};
+        }
+        function packet(at:Float, affinity:String = "", ?direct:String, ?attack:Bool):Void {
+            frames.packet(target, new DisplayHit({source:DisplayFixture.weak(me), amount:17., affinity:affinity,
+                attack:attack, skill:direct}, true), at);
+        }
+        function fx(s:Dynamic, at:Float, ?effects:Array<Dynamic>):Void {
+            frames.visual(proxy, {skill:s, step:{baseSkill:s, inf:{effects:effects}}}, at);
+        }
+        var a = skill("Bleed"), b = skill("Bleed");
+        fx(a, 1.0); fx(b, 1.04);
+        packet(1.041); packet(1.05); frames.flush(1.2);
+        check(hits[0].skillId == "Bleed" && hits[1].skill == a,
+            "Match the displayed skill ID across instances and target wrappers; consume the nearest first");
+        var parent = skill("Flurry");
+        fx(skill("Right stab", parent), 2.); fx(skill("Left stab", parent), 2.);
+        packet(2.); frames.flush(2.13);
+        check(hits[2].originId == "Flurry" && hits[2].skill == null, "Shared origin survives ambiguous child hits");
+        fx(skill("Tick", skill("A")), 3.); fx(skill("Tick", skill("B")), 3.);
+        packet(3.); frames.flush(3.13);
+        check(hits[3].skillId == "Tick" && hits[3].originId == "Tick" && hits[3].skill == null,
+            "Shared icon ID does not claim an unconfirmed parent");
+        var daggers = skill("Daggers_Demondash_Combo"), fire = skill("Fire spell");
+        fx(daggers, 4., [{effect:0, affinity:"Physical"}, {effect:0, affinity:"Magic"}, {effect:1}]);
+        fx(fire, 4.01, [{effect:0, affinity:"Raw"}]);
+        packet(4.01,"Raw"); packet(4.02,"Magic"); packet(4.03,"Physical"); packet(4.04,"Physical");
+        frames.flush(4.18);
+        check(hits[4].skill == fire && hits[5].skill == daggers && hits[6].skill == daggers && hits[7].skill == null,
+            "One dagger hit supplies both matching damage components, never one for a heal or an extra packet");
+        fx(daggers, 5., [{effect:0, affinity:"Physical", heroic:false}, {effect:0, heroic:true}]);
+        packet(5.); packet(5.01); frames.flush(5.15);
+        check(hits[8].skill == daggers && hits[9].skill == null, "Only the active difficulty's effect can match");
+        fx(daggers, 6.); fx(fire, 6.);
+        packet(6.,"","Fire spell"); packet(6.01); frames.flush(6.15);
+        check(hits[10].skill == fire && hits[11].skill == daggers, "An explicit packet ID reserves the right effect");
+        var original = skill("Item proc");
+        fx(original, 7.); original.kind = null; packet(7.01); frames.flush(7.15);
+        check(hits[12].skillId == "Item proc" && hits[12].originId == "Item proc",
+            "The ID is captured while the visual's skill still exists");
+        packet(8.); frames.death({__uid:"unrelated"}, 8.02);
+        check(hits.length == 13, "A nearby death cannot prematurely expire a personal hit");
+        fx(fire, 8.08); frames.flush(8.2);
+        check(hits[13].skillId == "Fire spell" && ordered.slice(-2).join(",") == "amount,death",
+            "Preserve the effect window and deliver the death in packet order");
+        packet(9.,"",null,true); packet(9.01,"",null,false); frames.flush(9.2);
+        check(hits[14].fallbackSkill() == "Basic attack (unspecified)" && hits[15].fallbackSkill() == "Unknown damage",
+            "A server-confirmed swing has an honest fallback; other unnamed damage is not invented");
+
+        fx(fire, 9.5); fx(daggers, 9.51);
+        packet(9.51); packet(9.52,"","Fire spell"); frames.flush(9.7);
+        check(hits[16].skill == daggers && hits[17].skill == fire,
+            "A later named packet resolves an earlier overlap without reordering the amounts");
+        var c = new Collector(MeterConfig.defaults());
+        c.hero = me; c.layer = {}; c.profile(me); c.model.me = G.uid(me);
+        c.frames.visual(target,{skill:fire},10.); c.combatEnter(G.uid(me),10.01);
+        c.displayDamage(target,{source:DisplayFixture.weak(me), amount:31., attack:false},10.02);
+        var teammate:Dynamic = {__uid:"9007199254740992", player:{isMe:false}, name:"Teammate"};
+        c.profile(teammate); c.model.party[G.uid(teammate)] = true;
+        c.displayDamage(target,{source:DisplayFixture.weak(teammate), amount:1000., skill:"Remote"},10.03);
+        c.frames.flush(10.2);
+        var mine = c.model.current.players[G.uid(me)];
+        check(mine.damage == 31 && mine.skills["Fire spell"].damage == 31
+            && !c.model.current.players.exists(G.uid(teammate)),
+            "Opening FX survives combat entry; teammate outgoing damage cannot enter from a local packet");
+        var summon:Dynamic = {__type:"ent.Foe", __uid:"summon", summonOwner:me, summonSourceSkill:skill("Summon")};
+        c.displayDamage(target,{source:DisplayFixture.weak(summon), amount:4.},11.);
+        c.frames.flush(11.13);
+        check(mine.damage == 35 && mine.skills["Summon"].damage == 4, "Controlled summon damage belongs to its owner");
+    }
     static function main():Void {
         damageWindow();
+        skillAttribution();
         var settings = MeterConfig.defaults();
         var c = new Collector(settings), layer:Dynamic = {isRift:false};
         var me:Dynamic = {__uid:"9007199254740993", name:"First", player:{isMe:true}, layer:layer};

@@ -49,6 +49,7 @@ class GameAccess {
         case "ent.Unit.get_health": field(object, "health");
         case "ent.Unit.get_maxHealth": field(object, "maxHealth");
         case "ent.Unit.getName": field(object, "name");
+        case "ent.Foe.isUnderMyControl": field(field(field(object, "summonOwner"), "player"), "isMe") == true;
         case "ent.GameObject.resolveProxy": field(object, "proxy") == null ? object : field(object, "proxy");
         case "st.skill.ScriptHitData.get_source": field(object.skill, "instigator") == null ? object.skill.owner : object.skill.instigator;
         case "st.skill.BaseSkill.getSourceObject", "st.skill.Skill.getSourceObject": field(object, "owner");

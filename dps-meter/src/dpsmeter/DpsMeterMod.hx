@@ -159,14 +159,20 @@ class DpsMeterMod {
     @:hlx.prefix(ent.Unit.rpcDisplayDamage__impl)
     static function onDamage(instance:Dynamic, info:Dynamic):HlxPrefixResult<Void> {
         if (collector != null && config.enabled && info != null && G.field(instance, "simulatingServer") != true)
-            try collector.frames.packet(instance, new DisplayHit(info, true), haxe.Timer.stamp())
+            try collector.displayDamage(instance, info, haxe.Timer.stamp())
             catch (_:Dynamic) collector.interruptRecording();
         return Continue;
     }
+    static var reportedDamageSourceError = false;
     @:hlx.prefix(ent.Unit.playHitDamage)
     static function damageSkill(instance:Dynamic, data:Dynamic):HlxPrefixResult<Void> {
         if (collector != null && config.enabled && data != null && G.field(instance, "simulatingServer") != true)
-            try collector.frames.visual(instance, data, haxe.Timer.stamp()) catch (_:Dynamic) {}
+            try collector.frames.visual(instance, data, haxe.Timer.stamp()) catch (error:Dynamic) {
+                if (!reportedDamageSourceError) {
+                    reportedDamageSourceError = true;
+                    trace("[DPS Meter] Could not read damage hit effect: " + Std.string(error));
+                }
+            }
         return Continue;
     }
     @:hlx.postfix(ent.Foe.set_summonSourceSkill)
