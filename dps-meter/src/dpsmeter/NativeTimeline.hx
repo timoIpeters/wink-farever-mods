@@ -114,6 +114,14 @@ class NativeTimeline {
                 var id = NativeCasts.item(skill);
                 if (id != "") { e.item = id; e.itemName = NativeCombatMetadata.itemName(id); }
             }
+        } else if (kind == "damage" && owner.skill != null) {
+            // A controlled summon's replicated source identifies the summoning
+            // skill even if its individual attack has no client hit effect.
+            var parent = NativeCasts.id(NativeCasts.origin(owner.skill));
+            if (parent != "") {
+                e.origin = parent;
+                if (id == "Unknown damage" || id == "Basic attack (unspecified)") e.skill = parent;
+            }
         }
         return e;
     }
@@ -130,6 +138,14 @@ class NativeTimeline {
         e.amount = avoided ? 0 : hitData.amount;
         e.critical = hitData.critical;
         e.damageType = hitData.damageType;
+        if (!avoided && e.skill == "Unknown damage" && hitData.unmatched != "") {
+            e.unmatchedReason = hitData.matchDetail();
+            e.affinity = hitData.affinity;
+        }
+        if (hitData.originId == DamageFrames.SPARK_ITEM && hitData.skillId == DamageFrames.SPARK_MARK) {
+            e.item = DamageFrames.SPARK_ITEM;
+            e.itemName = NativeCombatMetadata.itemName(e.item);
+        }
         emit(e, now);
     }
     public function prepareHeal(source:Dynamic, target:Dynamic, skill:Dynamic, now:Float, id:String = "", uid:String = ""):Null<TimelineEvent> {

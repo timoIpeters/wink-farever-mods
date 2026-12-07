@@ -8,7 +8,6 @@ import dpsmeter.NativeUi.*;
 
 /** Native DOMKit components and game fonts. */
 class NativeMeterWindow {
-    static inline var HIDE_FADE_SECONDS:Float = 0.4;
     public static var constructing:Bool = false;
     public var window(default, null):Dynamic;
     var owner:Dynamic;
@@ -49,12 +48,13 @@ class NativeMeterWindow {
     var startWidth:Int = 0;
     var startHeight:Int = 0;
     var createRetry:Float = 0;
-    var outOfCombatSince:Float = -1;
+    final visibility = new MeterVisibility();
     public function new(config:MeterSettings, openHistory:Void->Void, reportMode:ReportMode) {
         this.config = config; this.openHistory = openHistory;
         this.reportMode = reportMode; reportMode.subscribe(setHealing);
     }
     public function toggleMode():Void reportMode.toggle();
+    public function toggleVisibility():Void visibility.toggle(config);
     function setHealing(value:Bool):Void {
         healing = value;
         if (modeButton != null) modeButton.setHealing(value);
@@ -67,25 +67,13 @@ class NativeMeterWindow {
         if (window != null && (G.field(window, "removed") == true
             || !chartBodyIntact(body, container))) dispose();
         var fight = model.displayedFight();
-        // A fresh character or instance has no encounter to show or fade out.
-        if (!config.visible || !config.enabled || !active || ui == null
-            || (config.hideOutOfCombat && fight == null)) {
+        if (!active || ui == null) {
             if (window != null) show(window, false);
-            outOfCombatSince = -1;
+            visibility.resetFade();
             finishDrag();
             return;
         }
-        var opacity:Float = 1;
-        // Show the meter when damage starts its timer, not on combat entry alone.
-        // One-shot results also get the normal hiding delay before fading.
-        // An active live-only phase (Chakram's opening bar) also keeps the HUD
-        // visible; saving an encounter is independent of displaying its damage.
-        if (!config.hideOutOfCombat || (fight != null && fight.closed == 0) || fight != displayed) outOfCombatSince = -1;
-        else {
-            if (outOfCombatSince < 0) outOfCombatSince = now;
-            var progress = Math.max(0, Math.min(1, (now - outOfCombatSince - config.hideDelay) / HIDE_FADE_SECONDS));
-            opacity = 1 - progress * progress * (3 - 2 * progress);
-        }
+        var opacity = visibility.opacity(config, fight != null, fight != null && fight.closed == 0, fight != displayed, now);
         // Apply the chosen transparency to the whole meter, including its fade.
         opacity *= 1 - config.transparency / 100;
         if (opacity <= 0) {
@@ -335,6 +323,6 @@ class NativeMeterWindow {
         }
         owner = null; chart = null; displayed = null; modeButton = null;
         body = null; container = null; bossCaption = "";
-        outOfCombatSince = -1;
+        visibility.resetFade();
     }
 }

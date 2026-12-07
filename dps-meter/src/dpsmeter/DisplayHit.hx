@@ -12,6 +12,7 @@ class DisplayHit {
     public var skillId:String;
     public var originId:String = "";
     public var unmatched:String = "";
+    public var overlapExamples:String = "";
     public var amount:Float;
     public var critical:Bool;
     public var attack:Null<Bool>;
@@ -27,6 +28,7 @@ class DisplayHit {
         blocker = G.text(G.field(info, "blocker"));
         skillId = G.text(G.field(info, "skill")); // May be present on a local call only.
         if (!damage) return;
+        if (skillId == DamageFrames.SPARK_MARK) originId = DamageFrames.SPARK_ITEM;
         attack = G.field(info, "attack");
         damageType = "unclassified";
         try {
@@ -41,6 +43,8 @@ class DisplayHit {
         if (skillId != "") return skillId;
         return attack == true ? "Basic attack (unspecified)" : "Unknown damage";
     }
+    public inline function matchDetail():String
+        return overlapExamples == "" ? unmatched : unmatched + " (" + overlapExamples + ")";
     public static function resolve(weak:Dynamic):Dynamic {
         // The native resolver takes a boxed I64. Never round-trip through a number/string.
         var unit:Dynamic = weak == null ? null : G.staticCall("hxbit._Weak.Weak_Impl_", "resolve", [weak]);

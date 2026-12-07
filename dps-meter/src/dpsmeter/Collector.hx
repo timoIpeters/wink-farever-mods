@@ -62,6 +62,7 @@ class Collector {
         var changed = hero != nextHero || layer != nextLayer;
         frames.flush(now, changed);
         if (changed) {
+            frames.clear();
             healingCapture.flush(now, true);
             model.reset(now); hero = nextHero; layer = nextLayer;
             groupMembers = []; lastGroupSeen = -1; lastRoster = -1;
@@ -267,6 +268,7 @@ class Collector {
         model.recordCast(uid,id);
     }
     public function statusRemoved(status:Dynamic):Void {
+        frames.statusRemoved(status);
         appliedStatuses.remove(G.uid(status));
     }
     public function summonCreated(summon:Dynamic):Void {
@@ -569,7 +571,7 @@ class Collector {
         if (skillId == "") skillId = damage.fallbackSkill();
         if (config.debug && uid == model.me && damage.skillId == "" && damage.unmatched != "" && now >= nextDamageDiagnostic) {
             nextDamageDiagnostic = now + 2;
-            trace('[DPS Meter] Personal damage: ${damage.amount}, ${damage.affinity}, attack=${damage.attack}: ${damage.unmatched}');
+            trace('[DPS Meter] Personal damage: ${damage.amount}, ${damage.affinity}, attack=${damage.attack}: ${damage.matchDetail()}');
         }
         // Remote heroes may not have populated equipment caches. As in the
         // original meter, an observed class skill can fill in their class.

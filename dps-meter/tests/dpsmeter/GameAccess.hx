@@ -51,7 +51,10 @@ class GameAccess {
         case "ent.Unit.getName": field(object, "name");
         case "ent.Foe.isUnderMyControl": field(field(field(object, "summonOwner"), "player"), "isMe") == true;
         case "ent.GameObject.resolveProxy": field(object, "proxy") == null ? object : field(object, "proxy");
-        case "st.skill.ScriptHitData.get_source": field(object.skill, "instigator") == null ? object.skill.owner : object.skill.instigator;
+        case "st.skill.ScriptHitData.get_source":
+            var instigator = field(object.skill, "instigator");
+            if (instigator == null && field(object.skill, "__type") != "st.skill.Status") instigator = field(object.skill, "owner");
+            instigator == null ? null : call("ent.GameObject", "resolveProxy", instigator);
         case "st.skill.BaseSkill.getSourceObject", "st.skill.Skill.getSourceObject": field(object, "owner");
         case "st.skill.Status.getSourceObject": field(object, "instigator");
         case "st.skill.BaseSkill.getSourceSkill", "st.skill.Skill.getSourceSkill", "st.skill.Status.getSourceSkill":

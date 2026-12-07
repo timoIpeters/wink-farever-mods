@@ -5,7 +5,7 @@ import haxe.ds.ObjectMap;
 
 private typedef Amount = {time:Float, target:Dynamic, pair:String, hit:DisplayHit};
 private typedef Visual = {
-    time:Float, id:String, origin:String, skill:Dynamic, attack:Null<Bool>, affinity:String
+    time:Float, id:String, origin:String, skill:Dynamic, attack:Null<Bool>, affinity:String, ?payout:{claimed:Bool}
 };
 private typedef DamageEffect = {affinity:String, heroic:Null<Bool>, alignment:Dynamic};
 
@@ -14,12 +14,15 @@ class DamageFrames {
     #if farever_perf static final matchSample=new modperf.WorkSample("DPS: nonempty damage flush"); #end
     static inline var WINDOW = .12;
     static inline var OVERLAP = "overlapping skills";
+    public static inline var SPARK_MARK = "SparkSurge_Mark";
+    public static inline var SPARK_ITEM = "SparkCube";
     static final SINGLE:Array<DamageEffect> = [{affinity:"", heroic:null, alignment:null}];
     var amounts:Array<Amount> = [];
     var visuals:Map<String, Array<Visual>> = [];
     var visualCount = 0;
     var baseAttacks:Map<String, Bool> = [];
     var effects = new ObjectMap<Dynamic, Array<DamageEffect>>();
+    var sparkPayouts = new ObjectMap<Dynamic, {claimed:Bool}>();
     var record:(Dynamic, DisplayHit, Float)->Void;
     var recordDeath:(Dynamic, Float)->Void;
 
@@ -30,7 +33,7 @@ class DamageFrames {
 
     public function clear():Void {
         amounts.resize(0); visuals.clear(); visualCount = 0;
-        effects.clear(); baseAttacks.clear();
+        effects.clear(); baseAttacks.clear(); sparkPayouts.clear();
     }
     public function packet(target:Dynamic, hit:DisplayHit, now:Float):Void {
         amounts.push({time:now, target:target, pair:hit.sourceId + "/" + G.uid(target), hit:hit});
@@ -68,9 +71,15 @@ class DamageFrames {
         var id = G.text(G.field(skill, "kind"));
         if (id == "") return;
         var source = G.uid(G.call("st.skill.ScriptHitData", "get_source", data));
+        // A status can outlive the entity reference used by the client resolver.
+        if (source == "" || source == "0") source = G.text(G.field(skill, "weakInstigator"));
         var to = G.uid(target);
         if (source == "" || source == "0" || to == "" || to == "0") return;
         var pair = source + "/" + to;
+        if (id == SPARK_MARK) {
+            sparkEvidence(skill, pair, now);
+            return;
+        }
         var group = visuals.get(pair);
         if (group == null) group = [];
         var attack = baseAttack(skill, id);
@@ -100,30 +109,66 @@ class DamageFrames {
         if (group.length > 0) visuals.set(pair, group);
     }
 
-    static function possibleAffinity(v:Visual, hit:DisplayHit):Bool {
-        return v.affinity == "" || hit.affinity == null || hit.affinity == "" || v.affinity == hit.affinity
-            || (v.affinity == "Physical" && hit.damageType == "physical")
-            || (v.affinity == "Magic" && hit.damageType == "magical");
+    // The cube's mark has exactly one Raw self-hit on Consume. The replicated
+    // stop reason can arrive even if the client never plays that hit effect.
+    public function statusStopped(status:Dynamic, reason:Dynamic, now:Float):Void {
+        if (G.text(G.field(status, "kind")) != SPARK_MARK || G.text(reason) != "Consume"
+            || G.field(status, "simulatingServer") == true) return;
+        var target = G.uid(G.field(status, "owner"));
+        var instigator = G.call("st.skill.Status", "getSourceObject", status);
+        var source = instigator == null ? G.text(G.field(status, "weakInstigator"))
+            : G.uid(G.call("ent.GameObject", "resolveProxy", instigator));
+        if (source != "" && source != "0" && target != "" && target != "0")
+            sparkEvidence(status, source + "/" + target, now);
+    }
+    public function statusRemoved(status:Dynamic):Void {
+        sparkPayouts.remove(status);
+    }
+    function sparkEvidence(status:Dynamic, pair:String, now:Float):Void {
+        var payout = sparkPayouts.get(status);
+        if (payout == null) { payout = {claimed:false}; sparkPayouts.set(status, payout); }
+        if (payout.claimed) return;
+        var group = visuals.get(pair);
+        if (group == null) { group = []; visuals.set(pair, group); }
+        group.push({time:now, id:SPARK_MARK, origin:SPARK_ITEM, skill:status,
+            attack:false, affinity:"Raw", payout:payout});
+        visualCount++;
+    }
+
+    static function affinityRank(v:Visual, hit:DisplayHit):Int {
+        if (v.affinity == "" || hit.affinity == null || hit.affinity == "") return 1;
+        if (v.affinity == hit.affinity) return 3;
+        if ((v.affinity == "Physical" && hit.damageType == "physical")
+            || (v.affinity == "Magic" && hit.damageType == "magical")) return 2;
+        return 0;
     }
 
     function match(amount:Amount):Bool {
         var hit = amount.hit;
+        hit.overlapExamples = "";
+        // These outcomes bypass playHitDamage and contribute no damage. They
+        // must not consume the only identifying effect for an adjacent real hit.
+        if (hit.blocker == "DamageDodge" || hit.blocker == "InvulnerableHit") return false;
         var group = visuals.get(amount.pair);
         if (group == null || group.length == 0) {
             hit.unmatched = "no matching hit effect";
             return false;
         }
-        var chosen:Visual = null, affinityMatched = false;
+        var chosen:Visual = null, bestRank = -1;
+        var firstId = "", otherId = "";
         var sameInstance = true, sameId = true, sameOrigin = true;
         for (v in group) {
             if (v.time > amount.time + WINDOW || amount.time > v.time + WINDOW
                 || (hit.attack != null && v.attack != null && hit.attack != v.attack)
-                || (hit.skillId != "" && hit.skillId != v.id)) continue;
-            var compatible = possibleAffinity(v, hit);
-            if (chosen == null || (compatible && !affinityMatched)) {
-                chosen = v; affinityMatched = compatible;
+                || (hit.skillId != "" && hit.skillId != v.id)
+                || (v.payout != null && (v.payout.claimed || (hit.affinity != "Raw" && hit.skillId != SPARK_MARK)))) continue;
+            var rank = affinityRank(v, hit);
+            if (rank > bestRank) {
+                chosen = v; bestRank = rank;
+                firstId = v.id; otherId = "";
                 sameInstance = true; sameId = true; sameOrigin = true;
-            } else if (compatible == affinityMatched) {
+            } else if (rank == bestRank) {
+                if (otherId == "" && v.id != firstId) otherId = v.id;
                 if (v.skill != chosen.skill) sameInstance = false;
                 if (v.id != chosen.id) sameId = false;
                 if (v.origin != chosen.origin) sameOrigin = false;
@@ -132,6 +177,7 @@ class DamageFrames {
         }
         if (chosen == null || (!sameId && !sameOrigin)) {
             hit.unmatched = chosen == null ? "no compatible hit effect" : OVERLAP;
+            if (chosen != null && otherId != "") hit.overlapExamples = firstId + ", " + otherId;
             return false;
         }
         // Repeated casts and status ticks may use separate runtime objects for the same skill ID.
@@ -140,6 +186,7 @@ class DamageFrames {
         hit.originId = sameOrigin ? chosen.origin : hit.skillId;
         if (sameInstance && G.text(G.field(chosen.skill, "kind")) == chosen.id) hit.skill = chosen.skill;
         hit.unmatched = "";
+        if (chosen.payout != null) chosen.payout.claimed = true;
         group.remove(chosen);
         if (group.length == 0) visuals.remove(amount.pair);
         visualCount--;
@@ -167,6 +214,8 @@ class DamageFrames {
             else {
                 if (firstAmbiguous >= 0 && i >= firstAmbiguous && i < lastMatch
                     && amount.hit.unmatched == OVERLAP) match(amount);
+                if (boundary && now < amount.time + WINDOW && amount.hit.unmatched != "" && amount.hit.skillId == "")
+                    amount.hit.unmatched += " before the encounter or session boundary";
                 record(amount.target, amount.hit, amount.time);
             }
         }

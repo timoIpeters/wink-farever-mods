@@ -136,7 +136,69 @@ class DecemberCombatTest {
         c.frames.flush(11.13);
         check(mine.damage == 35 && mine.skills["Summon"].damage == 4, "Controlled summon damage belongs to its owner");
     }
+    static function statusDamage():Void {
+        var me:Dynamic = {__uid:"me"}, foe:Dynamic = {__uid:"foe"}, ally:Dynamic = {__uid:"ally"};
+        var hits:Array<DisplayHit> = [];
+        var frames = new DamageFrames((_, hit, _) -> hits.push(hit));
+        function mark(owner:Dynamic):Dynamic return {kind:"SparkSurge_Mark", __type:"st.skill.Status", instigator:owner, owner:foe};
+        function amount(t:Float, affinity:String, ?blocker:String):Void {
+            frames.packet(foe, new DisplayHit({source:DisplayFixture.weak(me), amount:30., affinity:affinity,
+                attack:false, blocker:blocker}, true), t);
+        }
+        var cube = mark(me);
+        amount(1., "Raw"); frames.statusStopped(cube, "Consume", 1.07); frames.flush(1.14);
+        check(hits[0].originId == "SparkCube" && hits[0].skillId == "SparkSurge_Mark",
+            "A replicated consumption identifies the cube payout without local hit FX");
+        frames.visual(foe, {skill:cube}, 1.15); amount(1.16, "Raw"); frames.flush(1.3);
+        check(hits[1].skillId == "", "Late FX cannot claim a second amount for the same payout");
+        frames.statusRemoved(cube);
+        var other = mark(me);
+        frames.visual(foe, {skill:other}, 2.0); frames.statusStopped(other, "Consume", 2.01);
+        amount(2.01, "Fire"); amount(2.02, "Raw"); amount(2.03, "Raw"); frames.flush(2.16);
+        check(hits[2].skillId == "" && hits[3].originId == "SparkCube" && hits[4].skillId == "",
+            "Consume and FX together match only one Raw packet");
+        frames.statusStopped(mark(me), "Death", 3.0); frames.statusStopped(mark(ally), "Consume", 3.01);
+        amount(3.02, "Raw"); frames.flush(3.15);
+        check(hits[5].skillId == "", "An ally's payout and an unconsumed personal mark cannot name my hit");
+        var tick:Dynamic = {kind:"Burn", __type:"st.skill.Status", instigator:null, owner:foe, weakInstigator:"me"};
+        var otherSkill:Dynamic = {kind:"Other skill", __type:"st.skill.Skill", owner:me};
+        frames.visual(foe, {skill:tick, affinity:"Fire"}, 4.);
+        frames.visual(foe, {skill:otherSkill}, 4.01);
+        amount(4.02, "Fire"); amount(4.03, "Slash"); frames.flush(4.16);
+        check(hits[6].skillId == "Burn" && hits[7].skillId == "Other skill",
+            "Exact affinity resolves a status tick even when its native source no longer resolves");
+        frames.visual(foe, {skill:tick, affinity:"Fire"}, 5.);
+        amount(5., "Fire", "InvulnerableHit"); amount(5.01, "Fire", "DamageDodge"); amount(5.02, "Fire");
+        frames.flush(5.15);
+        check(hits[8].skillId == "" && hits[9].skillId == "" && hits[10].skillId == "Burn",
+            "Avoided packets cannot take a real hit's only effect");
+    }
+
+    static function meterVisibility():Void {
+        var settings = MeterConfig.defaults(), hud = new MeterVisibility();
+        settings.hideOutOfCombat = true; settings.hideDelay = 2;
+        check(hud.opacity(settings, false, false, false, 0) == 0, "Initially hidden with no encounter");
+        hud.toggle(settings);
+        check(hud.opacity(settings, false, false, false, 10) == 1, "One press shows an empty auto-hidden HUD");
+        hud.opacity(settings, true, true, true, 11);
+        check(hud.opacity(settings, true, false, true, 12) == 1 && hud.opacity(settings, true, false, false, 100) == 1,
+            "Manual show persists across fights and the normal fade deadline");
+        hud.toggle(settings);
+        check(!settings.visible && settings.hideOutOfCombat && hud.opacity(settings, true, true, false, 101) == 0,
+            "Next press hides the HUD and preserves its auto-hide preference");
+        settings.visible = true;
+        check(hud.opacity(settings, true, false, true, 102) == 1 &&
+            hud.opacity(settings, true, false, false, 104.2) < 1 && hud.opacity(settings, true, false, false, 105) == 0,
+            "Normal delay and fade still operate without the manual pin");
+        hud.toggle(settings);
+        check(hud.opacity(settings, true, false, false, 106) == 1, "A faded result reopens on the first press");
+        settings.hideOutOfCombat = false; hud.opacity(settings, false, false, false, 107); hud.toggle(settings);
+        check(!settings.visible, "Ordinary toggle still hides with auto-hide disabled");
+    }
+
     static function main():Void {
+        statusDamage();
+        meterVisibility();
         damageWindow();
         skillAttribution();
         var settings = MeterConfig.defaults();

@@ -272,6 +272,8 @@ class DpsMeterMod {
     }
     @:hlx.prefix(st.skill.Status.doStop)
     static function recordStatusStop(instance:Dynamic, reason:Dynamic):HlxPrefixResult<Void> {
+        if (collector != null && config.enabled) try collector.frames.statusStopped(instance, reason, haxe.Timer.stamp())
+        catch (error:Dynamic) { if (config.debug) trace("[DPS Meter] Could not read status payout: " + Std.string(error)); }
         if (timeline != null) try timeline.statusRemoved(instance, reason) catch (error:Dynamic) timeline.report(error);
         return Continue;
     }
@@ -330,7 +332,7 @@ class DpsMeterMod {
         } catch (_:Dynamic) {}
         try {
             if (NativeHotkey.isPressed(config.toggleHotkey)) {
-                config.visible = !config.visible; saveConfig();
+                view.toggleVisibility(); saveConfig();
             }
             if (NativeHotkey.isPressed(config.unlockHotkey)) {
                 config.unlocked = !config.unlocked; saveConfig();

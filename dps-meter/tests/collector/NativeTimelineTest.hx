@@ -97,6 +97,16 @@ class NativeTimelineTest {
         var cubeGfx:Dynamic = {file:"spark-cube.png", size:256, x:0, y:0};
         G.globals["Data.item"] = {byId:["SparkCube" => {texts:{name:"Spark Cube"}, gfx:cubeGfx},
             "TestPotion" => {texts:{name:"Test Potion"}}]};
+        var pet:Dynamic = {__uid:"summoned", summonOwner:hero, summonSourceSkill:skill};
+        recorder.damage(boss, new dpsmeter.DisplayHit({source:DisplayFixture.weak(pet), amount:33.}, true), now + 3);
+        var petHit = rows("damage").pop();
+        check(petHit.skill == skill.kind && petHit.source == "me" && petHit.amount == 33,
+            "A packet from a known summon retains its source skill in the detailed report");
+        var payout = new dpsmeter.DisplayHit({source:DisplayFixture.weak(hero), skill:"SparkSurge_Mark", amount:42.}, true);
+        recorder.damage(boss, payout, now + 3);
+        var spark = rows("damage").pop();
+        check(spark.itemName == "Spark Cube" && spark.origin == "SparkCube" && spark.skill == "SparkSurge_Mark",
+            "The report shows the item while retaining the exact native payout ID");
         var consume:Dynamic = {__uid:"consume", __type:"st.skill.Skill", kind:"ConsumeItem", owner:hero, originItem:{kind:"SparkCube"}};
         recorder.use(hero, consume);
         var itemUses = rows("skill_use").filter(e -> e.skill == "ConsumeItem");
