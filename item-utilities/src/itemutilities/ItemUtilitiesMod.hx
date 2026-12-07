@@ -161,6 +161,8 @@ class ItemUtilitiesMod {
     static var talentPresetHero:Dynamic;
     static var talentPresetHost:Dynamic;
     static var talentPresetSpecialization:Dynamic;
+    static var talentPresetView:Dynamic;
+    static var talentPresetPreviousDraft:Dynamic;
     static var talentPresetCharacterId:String;
     static var nextTalentPresetCheck:Float = 0;
     static var talentPresetStatus:String = "";
@@ -1266,26 +1268,25 @@ class ItemUtilitiesMod {
             if (recordString(saved, "classId") != classId) throw "This talent preset belongs to a different class.";
             var specialization = fieldOrNull(hero, "specialization");
             var view = talentViewFor(hero);
-            var current = NativeTalents.current(specialization, view);
+            var current = NativeTalents.current(specialization);
             var target = TalentPresetPlan.decode(Reflect.field(saved, "talents"));
             if (TalentPresetPlan.same(current, target)) {
+                if (view != null && !TalentPresetPlan.same(NativeTalents.current(specialization, view), target))
+                    NativeTalents.stage(view, NativeTalents.prepare(specialization, target));
                 talentPresetStatus = "These talents are already selected.";
                 return;
             }
             var nativeRanks = NativeTalents.prepare(specialization, target);
-            if (view != null) {
-                NativeTalents.stage(view, nativeRanks);
-                talentPresetStatus = "Talent preset selected. Close Talents to apply.";
-                return;
-            }
             talentPresetHero = hero;
             talentPresetHost = fieldOrNull(currentGameApp(), "host");
             talentPresetSpecialization = specialization;
+            talentPresetView = view;
+            talentPresetPreviousDraft = fieldOrNull(view, "pendingTalents");
             talentPresetCharacterId = characterId;
             nextTalentPresetCheck = 0;
             var id = talentPresetTransfer.start(current, target, haxe.Timer.stamp());
             talentPresetStatus = "Applying talent preset...";
-            NativeTalents.submit(specialization, nativeRanks, success -> talentPresetTransfer.acknowledge(id, success));
+            NativeTalents.submit(specialization, nativeRanks, success -> talentPresetTransfer.acknowledge(id, success), view);
         } catch (error:Dynamic) {
             if (talentPresetHero != null) {
                 talentPresetTransfer.cancel(Std.string(error));
@@ -1327,20 +1328,22 @@ class ItemUtilitiesMod {
         if (!talentPresetTransfer.active) finishTalentPreset();
     }
 
-    // A window opened during a hotkey request may still hold the pre-request build.
-    // Preserve real edits, but do not let merely closing that window send the old build back.
-    static function uneditedTalentViewBeforeHotkey(view:Dynamic):Bool {
-        return view != null && talentPresetHero != null && fieldOrNull(view, "hero") == talentPresetHero
-            && fieldOrNull(talentPresetHero, "specialization") == talentPresetSpecialization
-            && fieldOrNull(currentGameApp(), "host") == talentPresetHost
-            && G.current("ui.win.TalentView", "talentChangeCount") == 0
-            && TalentPresetPlan.same(NativeTalents.current(talentPresetSpecialization, view), talentPresetTransfer.before);
+    // An open editor holds our staged request. A newly opened editor may still
+    // show the old build until replication. Leave subsequent manual edits alone.
+    static function uneditedTalentPresetView(view:Dynamic):Bool {
+        if (view == null || talentPresetHero == null || fieldOrNull(view, "hero") != talentPresetHero
+            || fieldOrNull(talentPresetHero, "specialization") != talentPresetSpecialization
+            || fieldOrNull(currentGameApp(), "host") != talentPresetHost) return false;
+        var ranks = NativeTalents.current(talentPresetSpecialization, view);
+        if (view == talentPresetView) return TalentPresetPlan.same(ranks, talentPresetTransfer.target);
+        return G.current("ui.win.TalentView", "talentChangeCount") == 0
+            && TalentPresetPlan.same(ranks, talentPresetTransfer.before);
     }
 
     @:hlx.prefix(ui.win.TalentView.applyTalents)
     static function beforeTalentViewApply(instance:Dynamic):HlxPrefixResult<Void> {
         try {
-            if (talentPresetTransfer.active && uneditedTalentViewBeforeHotkey(instance)) return Skip;
+            if (uneditedTalentPresetView(instance)) return Skip;
         } catch (error:Dynamic) { logLockError("check pending talent preset", error); }
         return Continue;
     }
@@ -1348,12 +1351,18 @@ class ItemUtilitiesMod {
     static function finishTalentPreset():Void {
         talentPresetStatus = talentPresetTransfer.error == "" ? "Talent preset applied." : talentPresetTransfer.error;
         try {
-            if (talentPresetTransfer.error == "" && uneditedTalentViewBeforeHotkey(activeTalentView)) {
-                G.call("ui.win.TalentView", "startChangeTalents", activeTalentView);
-                G.call("ui.UIElement", "rebuild", activeTalentView);
+            if (uneditedTalentPresetView(activeTalentView)) {
+                if (talentPresetTransfer.error == "") {
+                    G.call("ui.win.TalentView", "startChangeTalents", activeTalentView);
+                    G.call("ui.UIElement", "rebuild", activeTalentView);
+                } else if (activeTalentView == talentPresetView && talentPresetPreviousDraft != null) {
+                    NativeTalents.stage(activeTalentView, talentPresetPreviousDraft);
+                }
             }
         } catch (error:Dynamic) { logLockError("refresh talent view", error); }
         talentPresetHero = null;
+        talentPresetView = null;
+        talentPresetPreviousDraft = null;
         talentPresetHost = null;
         talentPresetSpecialization = null;
         talentPresetCharacterId = null;
@@ -1389,6 +1398,8 @@ class ItemUtilitiesMod {
                 case Talent:
                     talentPresetTransfer.cancel();
                     talentPresetHero = null;
+                    talentPresetView = null;
+                    talentPresetPreviousDraft = null;
                     talentPresetHost = null;
                     talentPresetSpecialization = null;
                     talentPresetCharacterId = null;

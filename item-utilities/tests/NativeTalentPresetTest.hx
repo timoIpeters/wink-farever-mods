@@ -16,16 +16,19 @@ class NativeTalentPresetTest {
         for (target in builds) {
             var ranks = NativeTalents.prepare(specialization, target);
             var count = G.talentChangeCount;
-            NativeTalents.stage(view, ranks);
+            var accepted = false;
+            NativeTalents.submit(specialization, ranks, ok -> accepted = ok, view);
+            check(accepted, "Dropdown submits the whole preset before the editor closes");
             check(G.talentChangeCount == count + 1, "Refresh the native talent editor");
             var draft = NativeTalents.capture(specialization, view);
             var restored = TalentPresetPlan.decode(haxe.Json.parse(haxe.Json.stringify(TalentPresetPlan.encode(draft))));
             check(TalentPresetPlan.same(restored, target), "Set saves both trees exactly as displayed");
-            check(TalentPresetPlan.same(NativeTalents.current(specialization), original), "Staging leaves live ranks intact");
-            var accepted = false;
-            NativeTalents.submit(specialization, ranks, ok -> accepted = ok);
-            check(accepted, "Whole-build game request receives acknowledgement");
+            check(G.field(view, "pendingTalents") != ranks, "Later editor changes cannot mutate the submitted map");
+            check(TalentPresetPlan.same(NativeTalents.current(specialization), original), "Server replication owns live ranks");
         }
+        var hotkeyAccepted = false;
+        NativeTalents.submit(specialization, NativeTalents.prepare(specialization, [second => 1]), ok -> hotkeyAccepted = ok);
+        check(hotkeyAccepted, "Hotkey submits without an open talent editor");
         for (bad in [[first => 2], ["DeletedTalent" => 1]]) {
             var rejected = false;
             try NativeTalents.prepare(specialization, bad) catch (_:Dynamic) rejected = true;

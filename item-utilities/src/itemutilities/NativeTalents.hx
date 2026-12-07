@@ -2,7 +2,7 @@ package itemutilities;
 
 import itemutilities.InspectAccess as G;
 
-/** TalentView edits a game-owned draft and submits that map when the view closes. */
+/** Use game-owned rank maps for the talent editor and the whole-build request. */
 class NativeTalents {
     static inline var SPEC = "st.player.HeroSpecialization";
     static inline var MAP = "haxe.ds.StringMap";
@@ -64,7 +64,9 @@ class NativeTalents {
         G.setStatic("ui.win.TalentView", "talentChangeCount", count + 1);
     }
 
-    public static function submit(specialization:Dynamic, ranks:Dynamic, callback:Bool->Void):Void {
+    public static function submit(specialization:Dynamic, ranks:Dynamic, callback:Bool->Void, ?view:Dynamic):Void {
+        // The player can keep editing while the request is in flight.
+        if (view != null) stage(view, G.call(MAP, "copy", ranks));
         G.call(SPEC, "setTalents", specialization, [ranks, null, callback]);
     }
 }

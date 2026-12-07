@@ -1,12 +1,12 @@
 package itemutilities;
 
-/** A hotkey submits one complete build. Wait for acknowledgement and replicated ranks. */
+/** Wait for acknowledgement and replication of a dropdown or hotkey request. */
 class TalentPresetTransfer {
     public var active(default, null):Bool = false;
     public var acknowledged(default, null):Bool = false;
     public var error(default, null):String = "";
     public var before(default, null):Map<String, Int>;
-    var target:Map<String, Int>;
+    public var target(default, null):Map<String, Int>;
     var requestId:Int = 0;
     var deadline:Float;
 
