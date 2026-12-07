@@ -14,6 +14,7 @@ class MoreSettingsMod {
     static var hideUi = new HideUiBinding();
     static var reportedInputError:Bool = false;
     static var reportedDamageNumberError:Bool = false;
+    static var reportedCameraSmoothingError:Bool = false;
 
     static function main():Void {
         var imported = ConfigMigration.importLegacy("more-audio-settings");
@@ -76,6 +77,19 @@ class MoreSettingsMod {
     static function adjustFieldOfView(instance:Dynamic, result:Float):Float {
         // Explicit cinematic/ability overrides keep their native framing.
         return CameraFov.adjust(result, G.number(G.field(instance, "overrideFov")), config.fieldOfView);
+    }
+
+    // GameCamera.getLookResponsiveness returns AimResponsiveness itself while aiming and only calls this
+    // base method otherwise, so aiming skills keep their native snap.
+    @:hlx.prefix(client.BaseCamera.getLookResponsiveness)
+    static function mouseLookResponsiveness(instance:Dynamic):HlxPrefixResult<Float> {
+        var value = CameraSmoothing.responsiveness(config.cameraSmoothing, config.cameraSmoothingSpeed);
+        if (value == null) return Continue;
+        // Gamepad turning and the character-edit camera keep native smoothing.
+        var mouseCamera = false;
+        try mouseCamera = G.isA(instance, "client.GameCamera") && G.staticCall("gamepad.Pad", "get_active", []) != true
+        catch (error:Dynamic) cameraSmoothingError(error);
+        return mouseCamera ? SkipWith(value) : Continue;
     }
 
     @:hlx.prefix(HText.cleanPlayerText)
@@ -221,6 +235,13 @@ class MoreSettingsMod {
         if (!reportedDamageNumberError) {
             reportedDamageNumberError = true;
             trace("[More Settings] Damage numbers: " + Std.string(error));
+        }
+    }
+
+    static function cameraSmoothingError(error:Dynamic):Void {
+        if (!reportedCameraSmoothingError) {
+            reportedCameraSmoothingError = true;
+            trace("[More Settings] Camera smoothing: " + Std.string(error));
         }
     }
 

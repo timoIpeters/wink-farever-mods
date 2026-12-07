@@ -15,7 +15,7 @@ class SettingsTest {
     }
 
     static function main():Void {
-        cameraFov(); bossHealth(); hideUiBinding(); policy(); classification(); presentation(); ownPresentation();
+        cameraFov(); cameraSmoothing(); bossHealth(); hideUiBinding(); policy(); classification(); presentation(); ownPresentation();
         Sys.println('More Settings: $checks checks passed.');
     }
 
@@ -29,6 +29,18 @@ class SettingsTest {
         eq(moresettings.CameraFov.adjust(68, 0, 125), 85, "Native sprint FOV still contributes");
         eq(moresettings.CameraFov.adjust(40, 40, 150), 40, "Explicit camera override preserved");
         eq(moresettings.CameraFov.adjust(130, 0, 150), 179, "Projection stays below 180 degrees");
+    }
+
+    static function cameraSmoothing():Void {
+        var c = SettingsData.defaults();
+        eq(c.cameraSmoothing, true, "camera smoothing defaults to native");
+        eq(c.cameraSmoothingSpeed, 20, "smoothing speed defaults to native");
+        eq(moresettings.CameraSmoothing.responsiveness(true, 20), null, "default keeps the native value");
+        eq(moresettings.CameraSmoothing.responsiveness(true, 60), 60, "custom smoothing speed");
+        eq(moresettings.CameraSmoothing.responsiveness(false, 60), 10000, "smoothing off follows the mouse at once");
+        c.cameraSmoothingSpeed = 0; SettingsData.normalize(c); eq(c.cameraSmoothingSpeed, 5, "smoothing speed lower bound");
+        c.cameraSmoothingSpeed = 999; SettingsData.normalize(c); eq(c.cameraSmoothingSpeed, 100, "smoothing speed upper bound");
+        c.cameraSmoothingSpeed = 23; SettingsData.normalize(c); eq(c.cameraSmoothingSpeed, 25, "smoothing speed snaps to slider steps");
     }
 
     static function bossHealth():Void {
