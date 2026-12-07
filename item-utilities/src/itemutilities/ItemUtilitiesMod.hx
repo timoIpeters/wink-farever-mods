@@ -165,7 +165,6 @@ class ItemUtilitiesMod {
     static var nextTalentPresetCheck:Float = 0;
     static var talentPresetStatus:String = "";
     static var activeTalentView:Dynamic;
-    static var activeTalentRoot:Dynamic;
 
     static var quickLootState = new QuickLootState();
     static var quickLootInputDownMember:hlx.runtime.ResolvedMember;
@@ -498,9 +497,6 @@ class ItemUtilitiesMod {
     @:hlx.postfix(ui.win.TalentView.init)
     static function afterTalentViewInit(instance:Dynamic, result:Void):Void {
         activeTalentView = instance;
-        // December nests the root group inside a navigation row and exposes
-        // it directly. The draw-time child scan remains the older-UI fallback.
-        activeTalentRoot = fieldOrNull(instance, "branchRoot");
         syncSelectedTalentPreset();
     }
 
@@ -545,10 +541,7 @@ class ItemUtilitiesMod {
         InspectTooltips.forget(instance);
         unregisterSlot(instance);
         if (instance == activeGearAppearance) activeGearAppearance = null;
-        if (instance == activeTalentView) {
-            activeTalentView = null;
-            activeTalentRoot = null;
-        }
+        if (instance == activeTalentView) activeTalentView = null;
     }
 
     @:hlx.prefix(ui.TipItem.init)
@@ -1049,28 +1042,9 @@ class ItemUtilitiesMod {
         var view = activeTalentView;
         if (view == null || !isUiVisible(view) || fieldOrNull(view, "hero") != resolveHero())
             return;
-        var tree = fieldOrNull(view, "elementsCont");
-        if (activeTalentRoot == null) {
-            var rootId = fieldOrNull(fieldOrNull(view, "tree"), "root");
-            var children = fieldOrNull(tree, "children");
-            // Find the root TalentGroup by its skill, allowing decorative
-            // native children before it. Cache only for this TalentView.
-            for (i in 0...arrayLength(children)) {
-                var group = arrayGet(children, i);
-                var buttons = fieldOrNull(group, "talentButtons");
-                for (j in 0...arrayLength(buttons)) {
-                    var button = arrayGet(buttons, j);
-                    if (fieldOrNull(fieldOrNull(button, "skill"), "id") == rootId) {
-                        activeTalentRoot = group;
-                        break;
-                    }
-                }
-                if (activeTalentRoot != null) break;
-            }
-        }
         var points = fieldOrNull(fieldOrNull(view, "availablePoints"), "parent");
-        var rect = TalentPresetLayout.place(uiElementRect(points), uiElementRect(activeTalentRoot),
-            uiElementRect(tree), NativeUiLayout.rect(view, 0, 0, PresetSlots.CONTROLS_WIDTH, 36));
+        var rect = TalentPresetLayout.place(uiElementRect(points),
+            NativeUiLayout.rect(view, 0, 0, PresetSlots.CONTROLS_WIDTH, 36));
         drawPresetButtons(rect, view, Talent);
     }
 
@@ -1249,6 +1223,11 @@ class ItemUtilitiesMod {
             && HlxRuntime.callResolved(getIsLoadingMember, [app]) == false;
     }
 
+    static function talentViewFor(hero:Dynamic):Dynamic {
+        return activeTalentView != null && fieldOrNull(activeTalentView, "hero") == hero
+            ? activeTalentView : null;
+    }
+
     static function saveCurrentTalentsToPreset(preset:Int):Void {
         if (!enabled || talentPresetTransfer.active || !PresetSlots.valid(preset)) return;
         try {
@@ -1256,8 +1235,7 @@ class ItemUtilitiesMod {
             var characterId = heroPersistentId(hero);
             if (characterId == null || !talentsReady(hero)) return;
             var specialization = fieldOrNull(hero, "specialization");
-            var ranks = NativeTalents.current(specialization);
-            TalentPresetPlan.validate(NativeTalents.rules(hero), ranks, NativeTalents.totalPoints(specialization));
+            var ranks = NativeTalents.capture(specialization, talentViewFor(hero));
             var existing = findTalentPreset(characterId, preset);
             if (existing == null) {
                 existing = {characterId: characterId, preset: preset};
@@ -1287,12 +1265,17 @@ class ItemUtilitiesMod {
             var classId = Std.string(fieldOrNull(fieldOrNull(hero, "inf"), "id"));
             if (recordString(saved, "classId") != classId) throw "This talent preset belongs to a different class.";
             var specialization = fieldOrNull(hero, "specialization");
-            var current = NativeTalents.current(specialization);
+            var view = talentViewFor(hero);
+            var current = NativeTalents.current(specialization, view);
             var target = TalentPresetPlan.decode(Reflect.field(saved, "talents"));
-            var changes = TalentPresetPlan.build(NativeTalents.rules(hero), current, target,
-                NativeTalents.totalPoints(specialization));
-            if (changes.length == 0) {
-                talentPresetStatus = "This talent preset is already active.";
+            if (TalentPresetPlan.same(current, target)) {
+                talentPresetStatus = "These talents are already selected.";
+                return;
+            }
+            var nativeRanks = NativeTalents.prepare(specialization, target);
+            if (view != null) {
+                NativeTalents.stage(view, nativeRanks);
+                talentPresetStatus = "Talent preset selected. Close Talents to apply.";
                 return;
             }
             talentPresetHero = hero;
@@ -1300,10 +1283,14 @@ class ItemUtilitiesMod {
             talentPresetSpecialization = specialization;
             talentPresetCharacterId = characterId;
             nextTalentPresetCheck = 0;
-            talentPresetTransfer.start(specialization, current, changes);
+            var id = talentPresetTransfer.start(current, target, haxe.Timer.stamp());
             talentPresetStatus = "Applying talent preset...";
+            NativeTalents.submit(specialization, nativeRanks, success -> talentPresetTransfer.acknowledge(id, success));
         } catch (error:Dynamic) {
-            talentPresetStatus = Std.string(error);
+            if (talentPresetHero != null) {
+                talentPresetTransfer.cancel(Std.string(error));
+                finishTalentPreset();
+            } else talentPresetStatus = Std.string(error);
             logLockError("apply talent preset", error);
         }
     }
@@ -1329,15 +1316,8 @@ class ItemUtilitiesMod {
                 if (specialization != talentPresetSpecialization) {
                     talentPresetTransfer.cancel("Talent preset stopped because the character changed.");
                 } else {
-                    // No talent-map scan while waiting for the RPC callback.
-                    var current = talentPresetTransfer.needsRanks() ? NativeTalents.current(specialization) : null;
-                    var change = talentPresetTransfer.next(specialization, now, current);
-                    if (change != null) {
-                        var requestId = talentPresetTransfer.requestId;
-                        NativeTalents.setRank(specialization, change.skill, change.rank, function(success:Bool) {
-                            talentPresetTransfer.acknowledge(requestId, success);
-                        });
-                    }
+                    var ranks = talentPresetTransfer.acknowledged ? NativeTalents.current(specialization) : null;
+                    talentPresetTransfer.observe(now, ranks);
                 }
             }
         } catch (error:Dynamic) {
@@ -1347,8 +1327,32 @@ class ItemUtilitiesMod {
         if (!talentPresetTransfer.active) finishTalentPreset();
     }
 
+    // A window opened during a hotkey request may still hold the pre-request build.
+    // Preserve real edits, but do not let merely closing that window send the old build back.
+    static function uneditedTalentViewBeforeHotkey(view:Dynamic):Bool {
+        return view != null && talentPresetHero != null && fieldOrNull(view, "hero") == talentPresetHero
+            && fieldOrNull(talentPresetHero, "specialization") == talentPresetSpecialization
+            && fieldOrNull(currentGameApp(), "host") == talentPresetHost
+            && G.current("ui.win.TalentView", "talentChangeCount") == 0
+            && TalentPresetPlan.same(NativeTalents.current(talentPresetSpecialization, view), talentPresetTransfer.before);
+    }
+
+    @:hlx.prefix(ui.win.TalentView.applyTalents)
+    static function beforeTalentViewApply(instance:Dynamic):HlxPrefixResult<Void> {
+        try {
+            if (talentPresetTransfer.active && uneditedTalentViewBeforeHotkey(instance)) return Skip;
+        } catch (error:Dynamic) { logLockError("check pending talent preset", error); }
+        return Continue;
+    }
+
     static function finishTalentPreset():Void {
         talentPresetStatus = talentPresetTransfer.error == "" ? "Talent preset applied." : talentPresetTransfer.error;
+        try {
+            if (talentPresetTransfer.error == "" && uneditedTalentViewBeforeHotkey(activeTalentView)) {
+                G.call("ui.win.TalentView", "startChangeTalents", activeTalentView);
+                G.call("ui.UIElement", "rebuild", activeTalentView);
+            }
+        } catch (error:Dynamic) { logLockError("refresh talent view", error); }
         talentPresetHero = null;
         talentPresetHost = null;
         talentPresetSpecialization = null;

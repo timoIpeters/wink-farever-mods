@@ -3,6 +3,12 @@ package itemutilities;
 /** Strict native boundary fixture; the RPC deliberately does not replicate immediately. */
 class InspectAccess {
     public static var data:Dynamic;
+    public static var talentChangeCount:Int = 0;
+    public static function set(object:Dynamic, name:String, value:Dynamic):Void Reflect.setField(object, name, value);
+    public static function setStatic(type:String, name:String, value:Dynamic):Void {
+        if (type != "ui.win.TalentView" || name != "talentChangeCount") throw "Unexpected static write";
+        talentChangeCount = value;
+    }
     public static var calls:Array<Dynamic> = [];
     public static function field(object:Dynamic, name:String):Dynamic return object == null ? null : Reflect.field(object, name);
     public static function text(value:Dynamic):String return value == null ? "" : Std.string(value);
@@ -18,6 +24,7 @@ class InspectAccess {
         #end
     }
     public static function current(type:String, name:String):Dynamic {
+        if (type == "ui.win.TalentView" && name == "talentChangeCount") return talentChangeCount;
         if (type != "Data") throw "Unexpected static field: " + type + "." + name;
         return field(data, name);
     }
@@ -28,7 +35,9 @@ class InspectAccess {
     public static function call(type:String, name:String, object:Dynamic, ?args:Array<Dynamic>):Dynamic {
         if (args == null) args = [];
         calls.push({type:type, name:name, object:object, args:args});
-        if (type == "haxe.ds.StringMap" && name == "get") return (cast object:Map<String, Dynamic>).get(args[0]);
+        if (type == "haxe.ds.StringMap") return Reflect.callMethod(object, Reflect.field(object, name), args);
+        if (type == "st.player.HeroSpecialization" && (name == "canSetTalents" || name == "setTalents" || name == "checkTalentsValidity"))
+            return Reflect.callMethod(object, Reflect.field(object, name), args);
         if (type == "ent.Hero" && name == "getNbArsenalSkillSlots") return field(object, "limit");
         if (type == "st.player.HeroSpecialization" && name == "getArsenalSkills")
             return (cast field(object, "arsenals"):Map<String, Dynamic>).get(args[0]);

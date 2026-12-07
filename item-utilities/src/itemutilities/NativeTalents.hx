@@ -1,97 +1,70 @@
 package itemutilities;
 
-import hlx.runtime.ResolvedMember;
-import itemutilities.TalentPresetPlan.TalentRule;
+import itemutilities.InspectAccess as G;
 
-/** Read game definitions and submit the same non-forced RPC as the Talents UI. */
+/** TalentView edits a game-owned draft and submits that map when the view closes. */
 class NativeTalents {
-    static inline var SPECIALIZATION = "st.player.HeroSpecialization";
-    static var members:Map<String, ResolvedMember> = [];
+    static inline var SPEC = "st.player.HeroSpecialization";
+    static inline var MAP = "haxe.ds.StringMap";
 
-    static function call(type:String, name:String, object:Dynamic, args:Array<Dynamic>):Dynamic {
-        var key = type + "." + name;
-        var member = members.get(key);
-        if (member == null) {
-            var nativeType = HlxRuntime.resolveType(type);
-            if (nativeType == null) throw "Game type unavailable: " + type;
-            member = HlxRuntime.resolveMember(nativeType, name);
-            if (member == null) throw "Game member unavailable: " + key;
-            members.set(key, member);
-        }
-        return HlxRuntime.callResolved(member, [object].concat(args));
-    }
-
-    static function field(object:Dynamic, name:String):Dynamic {
-        return object == null ? null : HlxRuntime.resolveField(object, name);
-    }
-
-    static function arrayGet(array:Dynamic, index:Int):Dynamic {
-        return call(hl.Type.getDynamic(array).getTypeName(), "getDyn", array, [index]);
-    }
-
-    public static function current(specialization:Dynamic):Map<String, Int> {
-        var map = field(field(specialization, "talents"), "map");
+    static function rankMap(specialization:Dynamic, view:Dynamic):Dynamic {
+        var map = view == null ? G.field(G.field(specialization, "talents"), "map") : G.field(view, "pendingTalents");
         if (map == null) throw "Talents are not ready yet.";
-        var iterator = call("haxe.ds.StringMap", "keys", map, []);
-        // keys() returns a virtual Iterator. Use its bound functions rather
-        // than assuming a concrete iterator class across HL modules.
-        var hasNext = field(iterator, "hasNext");
-        var next = field(iterator, "next");
-        if (hasNext == null || next == null) throw "Unable to read talent ranks.";
+        return map;
+    }
+
+    public static function capture(specialization:Dynamic, view:Dynamic):Map<String, Int> {
+        var map = rankMap(specialization, view);
+        if (G.call(SPEC, "checkTalentsValidity", specialization, [map, null]) != true)
+            throw "The current allocation is invalid. Adjust the talents before saving.";
+        return readRanks(map);
+    }
+
+    public static function current(specialization:Dynamic, ?view:Dynamic):Map<String, Int>
+        return readRanks(rankMap(specialization, view));
+
+    static function readRanks(map:Dynamic):Map<String, Int> {
+        var keys:Iterator<Dynamic> = G.call(MAP, "keys", map);
         var ranks:Map<String, Int> = [];
-        while (Reflect.callMethod(null, hasNext, []) == true) {
-            var skill:String = cast Reflect.callMethod(null, next, []);
-            var rank:Int = cast call("haxe.ds.StringMap", "get", map, [skill]);
-            if (rank > 0) ranks.set(skill, rank);
+        for (key in keys) {
+            var rank:Int = G.call(MAP, "get", map, [key]);
+            if (rank > 0) ranks.set(Std.string(key), rank);
         }
         return ranks;
     }
 
-    public static function totalPoints(specialization:Dynamic):Int {
-        return cast call(SPECIALIZATION, "getTotalTalentPoints", specialization, []);
-    }
-
-    public static function rules(hero:Dynamic):Array<TalentRule> {
-        var trees = field(field(hero, "inf"), "talentTrees");
-        var dataType = HlxRuntime.resolveType("Data");
-        var constType = HlxRuntime.resolveType("Const");
-        if (trees == null || dataType == null || constType == null)
-            throw "The talent tree is not available yet.";
-        var skills = field(HlxRuntime.resolveStaticField(dataType, "skill"), "byId");
-        var thresholds = field(HlxRuntime.resolveStaticField(constType, "Hero"), "Talents_TierThresholds");
-        if (skills == null || thresholds == null) throw "The talent rules are not available yet.";
-        var result:Array<TalentRule> = [];
-        var treeCount:Int = cast field(trees, "length");
-        var thresholdCount:Int = cast field(thresholds, "length");
-        for (i in 0...treeCount) {
-            var tree = arrayGet(trees, i);
-            var talents = field(tree, "talents");
-            var count:Int = cast field(talents, "length");
-            for (j in 0...count) {
-                var talent = arrayGet(talents, j);
-                var skill:String = cast field(talent, "skill");
-                var definition = call("haxe.ds.StringMap", "get", skills, [skill]);
-                // Match the native setTalentRank validation (Talent type = 21).
-                if (definition == null || field(definition, "type") != 21
-                    || field(field(definition, "texts"), "name") == null) continue;
-                var props = field(field(definition, "props"), "talent");
-                var tier:Int = cast field(talent, "tier");
-                if (tier < 0 || tier >= thresholdCount) throw "Unknown talent tier.";
-                var threshold:Float = cast arrayGet(thresholds, tier);
-                result.push({skill: skill, root: cast field(tree, "root"), tier: tier,
-                    branch: cast field(talent, "branch"),
-                    maxRank: props == null ? 1 : cast field(props, "maxPoints"),
-                    threshold: Std.int(Math.ceil(threshold))});
-            }
+    public static function prepare(specialization:Dynamic, target:Map<String, Int>):Dynamic {
+        var result = G.call(MAP, "copy", rankMap(specialization, null));
+        G.call(MAP, "clear", result);
+        // Use the class's own game-module strings as map keys and reject removed IDs
+        // before the game's validator dereferences their skill definitions.
+        var trees = G.field(G.field(G.field(specialization, "hero"), "inf"), "talentTrees");
+        if (trees == null) throw "The talent trees are not ready yet.";
+        var available:Map<String, Dynamic> = [];
+        for (tree in G.array(trees)) for (entry in G.array(G.field(tree, "talents"))) {
+            var id = G.field(entry, "skill");
+            if (id != null) available.set(Std.string(id), id);
         }
-        if (result.length == 0) throw "This character has no available talent tree.";
+        for (skill => rank in target) {
+            var nativeId = available.get(skill);
+            if (nativeId == null) throw "A saved talent is no longer in this class's trees. Save this preset again.";
+            G.call(MAP, "set", result, [nativeId, rank]);
+        }
+        // Includes the game's combat, class, root, branch, tier and shared point-budget checks.
+        if (G.call(SPEC, "canSetTalents", specialization, [result, null]) != true)
+            throw "The game cannot apply this talent build right now.";
         return result;
     }
 
-    public static function setRank(specialization:Dynamic, skill:String, rank:Int,
-        callback:Bool->Void):Void {
-        // null is the native optional 'force = false'. Never mutate talents or
-        // call the implementation/reset helpers directly on the client.
-        call(SPECIALIZATION, "setTalentRank", specialization, [skill, rank, null, callback]);
+    public static function stage(view:Dynamic, ranks:Dynamic):Void {
+        // TalentView's bindings refresh when this counter changes, just as for a manual edit.
+        var count:Null<Int> = G.current("ui.win.TalentView", "talentChangeCount");
+        if (count == null) throw "The talent editor is not ready yet.";
+        G.set(view, "pendingTalents", ranks);
+        G.setStatic("ui.win.TalentView", "talentChangeCount", count + 1);
+    }
+
+    public static function submit(specialization:Dynamic, ranks:Dynamic, callback:Bool->Void):Void {
+        G.call(SPEC, "setTalents", specialization, [ranks, null, callback]);
     }
 }

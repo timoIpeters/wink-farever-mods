@@ -1,3 +1,4 @@
+--macro keep("haxe.ds.StringMap")
 -cp tests
 -main SkillPresetSerializationHost
 -D hl-ver=1.16.0

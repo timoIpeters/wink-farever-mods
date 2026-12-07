@@ -128,6 +128,7 @@ class SkillPresetSerializationPlugin {
             check(ArsenalPresetPlan.same(NativeArsenal.current(specialization, weapon), [passive]),
                 "Request construction never changes the original game-owned selection.");
         }
-        Sys.println("Skill and arsenal preset cross-module serialization passed.");
+        NativeTalentPresetTest.run(Reflect.field(host, "talentSpecialization"));
+        Sys.println("Skill, arsenal and talent preset cross-module tests passed.");
     }
 }
