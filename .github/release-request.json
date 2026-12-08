@@ -1,7 +1,7 @@
 {
-  "project": "item-utilities",
-  "version": "1.15.8",
-  "commit": "723db7d1d132b6f245248468f77442e814068917",
-  "notes": "- Fixed an issue where the talent preset buttons overlapped with the new talent trees\n- Fixed an issue where talent presets didn't work after the Dec. 3 update\n- Talent presets now apply instantly",
+  "project": "more-settings",
+  "version": "1.23.4",
+  "commit": "8f800ae0eca20014e96e420f499edcb0a176c48c",
+  "notes": "Fixed an issue where the Dec. 8 update made the leave dungeon button disappear",
   "dry_run": false
 }
