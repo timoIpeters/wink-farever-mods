@@ -2,7 +2,7 @@ package moresettings;
 
 import moresettings.GameAccess as G;
 
-/** Reuse the native instance-leave button for dungeons and rifts. */
+/** Use the game's leave action from the Activities HUD on both client layouts. */
 class DungeonLeaveButton {
     public static var enabled:Bool = true;
     public static var riftEnabled:Bool = true;
@@ -14,11 +14,24 @@ class DungeonLeaveButton {
     static var riftCaption=false;
     static var hud:Dynamic;
     static var button:Dynamic;
+    static var ownsButton = false;
     static var reportedError:Bool = false;
 
     public static function attach(instance:Dynamic):Void {
+        if (instance == hud && ownsButton && G.field(button, "parent") == instance) return;
+        clear();
         hud = instance;
         button = G.field(instance, "leaveBtn");
+        if (button == null) {
+            var dom = G.field(instance, "dom");
+            if (dom == null) return;
+            var caption = G.text(G.current("Texts", "action_leave"), "Leave");
+            button = G.field(AppearanceUi.node("button", dom, [caption], "leaveBtn"), "obj");
+            if (button == null) return;
+            ownsButton = true;
+            // Native layout order was customHud, leaveBtn, activitiesList.
+            G.call("h2d.Flow", "addChildAt", instance, [button, 1]);
+        }
         nativeCaption=G.text(G.field(G.field(button,"btnText"),"text"));
         nativeMinWidth=G.field(button,"minWidth")==null?null:G.integer(G.field(button,"minWidth"));
         nativeMaxWidth=G.field(button,"maxWidth")==null?null:G.integer(G.field(button,"maxWidth"));
@@ -26,15 +39,28 @@ class DungeonLeaveButton {
         nativeMultiline=G.field(label,"textMultiline")==true;
         nativeLineBreak=G.field(label,"lineBreak")!=false;
         riftCaption=false;
-        // init's native bindUpdate has already run once. Apply to that initial
-        // state too; subsequent updates use the game's existing callback.
-        if (button != null)
+        if (ownsButton) {
+            var created = button;
+            G.call("ui.UIElement", "set_onClick", created, [() -> {
+                if (button == created && visibility(created, false))
+                    G.call("ui.hud.ActivitiesInfo", "leaveInstance", instance);
+            }]);
+            G.call("ui.UIElement", "bindUpdate", instance, [(_:Float) -> {
+                if (button != created) return;
+                var show = visibility(created, false);
+                if (G.field(created, "visible") != show)
+                    G.call("ui.UIElement", "set_visible", created, [show]);
+            }]);
+        } else {
+            // The older HUD already bound its update and ran it once during init.
             G.call("ui.UIElement", "set_visible", button, [G.field(button, "visible") == true]);
+        }
     }
 
     public static function visibility(instance:Dynamic, nativeValue:Bool):Bool {
         // This hook also sees other UI elements; reject those without reflection.
         if (button == null || instance != button) return nativeValue;
+        if (ownsButton) nativeValue = false;
         if (G.field(hud, "removed") == true) return nativeValue;
         var player = G.call("ui.BaseElement", "get_myPlayer", hud);
         var layer = G.field(player, "layer");
@@ -70,9 +96,13 @@ class DungeonLeaveButton {
     }
 
     public static function clear():Void {
+        var owned = ownsButton ? button : null;
+        ownsButton = false;
         hud = null;
         button = null;
         nativeCaption="";riftCaption=false;
+        if (owned != null && G.field(owned, "parent") != null)
+            G.call("h2d.Object", "remove", owned);
     }
 
     public static function reportError(error:Dynamic):Void {

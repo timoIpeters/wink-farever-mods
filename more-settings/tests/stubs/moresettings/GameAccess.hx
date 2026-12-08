@@ -87,6 +87,12 @@ class GameAccess {
         case "get_stepKind": field(o,"stepKind");
         case "get_myPlayer": field(data, "player");
         case "set_visible": set(o, "visible", args[0]); args[0];
+        case "set_onClick": set(o, "onClick", args[0]); args[0];
+        case "leaveInstance": o.leaveCalls++; null;
+        case "addChildAt":
+            var children:Array<Dynamic> = o.children;
+            children.remove(args[0]);
+            children.insert(args[1], args[0]); null;
         case "isOwner": field(o, "isOwner") == true;
         case "get_group": field(o, "group");
         case "getPlayerInfo":
@@ -122,7 +128,11 @@ class GameAccess {
             var items:Array<Dynamic> = o.items;
             items.resize(args[0]); o.length = items.length; null;
         case "remove":
-            if (type == "h2d.Object") { o.parent = null; removedElements++; null; }
+            if (type == "h2d.Object") {
+                var siblings:Array<Dynamic> = field(field(o, "parent"), "children");
+                if (siblings != null) siblings.remove(o);
+                o.parent = null; removedElements++; null;
+            }
             else {
                 var items:Array<Dynamic> = o.items;
                 var removed = items.remove(args[0]); o.length = items.length; removed;
@@ -139,6 +149,13 @@ class GameAccess {
         default: throw "Unexpected native call: " + type + "." + name;
     };
     public static function staticCall(type:String, name:String, args:Array<Dynamic>):Dynamic return switch name {
+        case "createNew":
+            if (type != "domkit.Properties" || args[0] != "button" || args[3].id != "leaveBtn")
+                throw "Unexpected HUD component";
+            var parent = args[1].obj;
+            var button:Dynamic = {parent:parent, visible:true, btnText:{text:args[2][0]}};
+            (cast parent.children:Array<Dynamic>).push(button);
+            {obj:button};
         case "isReleased":
             if (field(data, "_noCheckMode") != true) throw "Ground aim input mode was not bypassed";
             releaseReads++;

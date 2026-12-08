@@ -534,9 +534,7 @@ class Collector {
         if (uid == model.me || model.party.exists(uid)) return true;
         var mine = G.field(hero, "player"), other = G.field(unit, "player");
         if (mine == null || other == null || layer == null || G.field(unit, "layer") != layer) return false;
-        if (G.field(layer, "isRift") != true
-            && (G.field(mine, "group") == null || G.call("st.Player", "isSameGroup", mine, [other, null]) != true)) return false;
-        return true;
+        return G.field(layer, "isRift") == true || G.call("st.Player", "isSameGroup", mine, [other, null]) == true;
     }
 
     public function damage(target:Dynamic, damage:DisplayHit, now:Float):Void {

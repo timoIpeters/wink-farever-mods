@@ -13,7 +13,7 @@ class FareverlyContract {
     // Development captures from the owner-scoped December display RPC stay
     // local while solo and party coverage is being compared in-game. Check
     // the recorded build so subsequent retries cannot publish a test capture.
-    static function compatibilityTest(record:Dynamic):Bool return record.gameVersion == "0.4.0.34420"
+    static function compatibilityTest(record:Dynamic):Bool return (record.gameVersion == "0.4.0.34420" || record.gameVersion == "0.4.1.34674")
         && Std.isOfType(record.dpsMeterVersion, String) && StringTools.startsWith(record.dpsMeterVersion, "dev");
     public static function candidate(record:Dynamic):Bool return completeRecording(record)
         && !compatibilityTest(record) && GameBranch.recordMayUpload(record) && record.outcome == "Victory"

@@ -34,9 +34,11 @@ class GameAccess {
         case "haxe.ds._StringMap.StringMapKeysIterator.hasNext": object.hasNext();
         case "haxe.ds._StringMap.StringMapKeysIterator.next": object.next();
         case "st.Player.isSameGroup":
-            var members:Array<Dynamic> = object.group.players.array;
             if (args.length != 2 || args[1] != null) throw "Wrong December party-check signature";
-            members.indexOf(args[0]) >= 0;
+            if (object == args[0]) true;
+            else if (field(object, "groupId") != null)
+                object.groupId != "-1" && object.groupId == field(args[0], "groupId");
+            else array(field(field(object, "group"), "players"), true).indexOf(args[0]) >= 0;
         case "st.Player.getActivityContext": field(object, "context");
         case "st.Objective.isCompleted": field(object, "completed") == true;
         case "st.Equipment.getSlot":

@@ -211,6 +211,15 @@ class DecemberCombatTest {
         // The native party knows the ally before the collector's next 250 ms roster poll.
         c.model.party.remove(G.uid(ally));
         c.hero = me; c.layer = layer; c.model.me = G.uid(me); c.combatEnter(G.uid(me), 1);
+        check(c.partyActor(ally, G.uid(ally)), "Older clients can identify a teammate from their roster");
+        me.player.group = null;
+        me.player.groupId = ally.player.groupId = "9007199254740993";
+        check(c.partyActor(ally, G.uid(ally)), "New clients identify a teammate before the roster arrives");
+        ally.player.groupId = "9007199254740992";
+        check(!c.partyActor(ally, G.uid(ally)), "Players with different group IDs remain separate");
+        me.player.groupId = ally.player.groupId = "-1";
+        check(!c.partyActor(ally, G.uid(ally)), "Two ungrouped players are not teammates");
+        me.player.groupId = ally.player.groupId = "9007199254740993";
         var ability = (id:String, owner:Dynamic) -> ({__type:"st.skill.Skill", kind:id, owner:owner}:Dynamic);
         var a = ability("First skill", me), b = ability("Second skill", ally);
         // Match the serialized fields: no target, skill, hit count, or killing-blow bit.
@@ -263,6 +272,11 @@ class DecemberCombatTest {
         var r:Dynamic = {gameVersion:"0.4.0.34420", gameBranch:"MAIN", dpsMeterVersion:"dev+abc",
             recordingComplete:true, outcome:"Victory", id:"x", category:"Boss Dungeons", bossKind:"Boss"};
         check(!FareverlyContract.candidate(r), "This client compatibility build cannot upload test captures");
+        r.gameVersion = "0.4.1.34674";
+        check(!FareverlyContract.candidate(r), "The updated client's development captures also stay local");
+        r.dpsMeterVersion = "1.2.3";
+        check(FareverlyContract.candidate(r), "Release builds keep their usual upload eligibility");
+        r.dpsMeterVersion = "dev+abc";
         r.gameVersion = "0.3.1.32082";
         check(FareverlyContract.candidate(r), "Previously eligible reports keep their eligibility");
         Sys.println('December combat transport: $checks checks passed');

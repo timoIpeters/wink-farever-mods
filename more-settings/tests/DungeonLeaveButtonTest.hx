@@ -85,6 +85,41 @@ class DungeonLeaveButtonTest {
         eq(replacement.minWidth==null&&replacement.maxWidth==null,true,"unset native constraints are restored as null");
         DungeonLeaveButton.clear();
         eq(DungeonLeaveButton.visibility(replacement, false), false, "world disposal releases the HUD");
+
+        // 0.4.1 builds only the custom HUD and the activities list.
+        var list = {}, current:Dynamic = {children:([{}, list]:Array<Dynamic>), callbacks:[], leaveCalls:0};
+        current.dom = {obj:current};
+        G.data.action_leave = "Quitter";
+        DungeonLeaveButton.riftEnabled = true;
+        layer.mainActivity = null;
+        DungeonLeaveButton.attach(current);
+        var created:Dynamic = current.children[1];
+        var update:Float->Void = current.callbacks[0];
+        eq(current.children[2] == list && created.parent == current, true, "exit is before the activity list");
+        eq(created.visible == false, true, "new HUD initially hides the exit in the overworld");
+        DungeonLeaveButton.attach(current);
+        eq(current.children.length == 3 && current.callbacks.length == 1, true, "one button and binding per HUD");
+        layer.mainActivity = {types:["st.activity.Dungeon"]};
+        update(0);
+        eq(created.visible && created.btnText.text == "Quitter", true, "dungeon exit uses the localized caption");
+        created.onClick();
+        eq(current.leaveCalls == 1, true, "click uses the native leave flow");
+        hero.isInCombat = true;
+        created.onClick();
+        update(0);
+        eq(current.leaveCalls == 1 && !created.visible, true, "combat blocks a click even before the next HUD update");
+        layer.mainActivity = {types:["st.activity.Rift"]};
+        hero.dead = true;
+        update(0);
+        eq(created.visible && created.btnText.text == "Leave Rift", true, "a dead rift player can leave");
+        DungeonLeaveButton.riftEnabled = false;
+        update(0);
+        eq(!created.visible && created.btnText.text == "Quitter", true, "disabling the option hides the custom exit");
+        DungeonLeaveButton.riftEnabled = true;
+        DungeonLeaveButton.clear();
+        update(0);
+        created.onClick();
+        eq(current.children.length == 2 && current.leaveCalls == 1, true, "disposing drops the button and invalidates its callbacks");
         Sys.println('Dungeon leave button: $checks checks passed.');
     }
 }
