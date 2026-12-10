@@ -71,23 +71,14 @@
     },
     {
       "key": "cameraSmoothing",
-      "type": "checkbox",
-      "label": "Mouse camera smoothing",
-      "tooltip": {
-        "enabled": true,
-        "tooltipText": "On: the camera glides after your mouse at the speed set below (the game's default). Off: the camera turns exactly with your mouse. Gamepad and aiming skills are not affected."
-      }
-    },
-    {
-      "key": "cameraSmoothingSpeed",
       "type": "slider",
-      "label": "Mouse camera smoothing speed",
-      "min": 5,
+      "label": "Mouse camera smoothing",
+      "min": 0,
       "max": 100,
       "step": 5,
       "tooltip": {
         "enabled": true,
-        "tooltipText": "Used only when Mouse camera smoothing is on. Lower glides more, higher feels snappier. 20 is the game's default."
+        "tooltipText": "How fast the camera follows your mouse. 0 turns smoothing off, so the camera turns exactly with your mouse. Lower values glide more, higher values feel snappier. 20 is the game's default. Gamepad and aiming skills are not affected."
       }
     },
     {

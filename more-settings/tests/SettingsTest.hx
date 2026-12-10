@@ -33,14 +33,16 @@ class SettingsTest {
 
     static function cameraSmoothing():Void {
         var c = SettingsData.defaults();
-        eq(c.cameraSmoothing, true, "camera smoothing defaults to native");
-        eq(c.cameraSmoothingSpeed, 20, "smoothing speed defaults to native");
-        eq(moresettings.CameraSmoothing.responsiveness(true, 20), null, "default keeps the native value");
-        eq(moresettings.CameraSmoothing.responsiveness(true, 60), 60, "custom smoothing speed");
-        eq(moresettings.CameraSmoothing.responsiveness(false, 60), 10000, "smoothing off follows the mouse at once");
-        c.cameraSmoothingSpeed = 0; SettingsData.normalize(c); eq(c.cameraSmoothingSpeed, 5, "smoothing speed lower bound");
-        c.cameraSmoothingSpeed = 999; SettingsData.normalize(c); eq(c.cameraSmoothingSpeed, 100, "smoothing speed upper bound");
-        c.cameraSmoothingSpeed = 23; SettingsData.normalize(c); eq(c.cameraSmoothingSpeed, 25, "smoothing speed snaps to slider steps");
+        eq(c.cameraSmoothing, 20, "smoothing defaults to native");
+        eq(moresettings.CameraSmoothing.responsiveness(20), null, "default keeps the native value");
+        eq(moresettings.CameraSmoothing.responsiveness(60), 60, "custom smoothing speed");
+        eq(moresettings.CameraSmoothing.responsiveness(0), 10000, "0 follows the mouse at once");
+        c.cameraSmoothing = 0; SettingsData.normalize(c); eq(c.cameraSmoothing, 0, "saved 0 stays off");
+        c.cameraSmoothing = 5; SettingsData.normalize(c); eq(c.cameraSmoothing, 5, "slowest custom speed");
+        c.cameraSmoothing = -10; SettingsData.normalize(c); eq(c.cameraSmoothing, 0, "smoothing lower bound");
+        c.cameraSmoothing = 999; SettingsData.normalize(c); eq(c.cameraSmoothing, 100, "smoothing upper bound");
+        c.cameraSmoothing = 23; SettingsData.normalize(c); eq(c.cameraSmoothing, 25, "smoothing snaps to slider steps");
+        Reflect.setField(c, "cameraSmoothing", "x"); SettingsData.normalize(c); eq(c.cameraSmoothing, 20, "invalid value falls back to native");
     }
 
     static function bossHealth():Void {

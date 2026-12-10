@@ -14,7 +14,7 @@ class MoreSettingsMod {
     static var hideUi = new HideUiBinding();
     static var reportedInputError:Bool = false;
     static var reportedDamageNumberError:Bool = false;
-    static var reportedCameraSmoothingError:Bool = false;
+    static var cameraSmoothingFailed:Bool = false;
 
     static function main():Void {
         var imported = ConfigMigration.importLegacy("more-audio-settings");
@@ -83,7 +83,8 @@ class MoreSettingsMod {
     // base method otherwise, so aiming skills keep their native snap.
     @:hlx.prefix(client.BaseCamera.getLookResponsiveness)
     static function mouseLookResponsiveness(instance:Dynamic):HlxPrefixResult<Float> {
-        var value = CameraSmoothing.responsiveness(config.cameraSmoothing, config.cameraSmoothingSpeed);
+        if (cameraSmoothingFailed) return Continue;
+        var value = CameraSmoothing.responsiveness(config.cameraSmoothing);
         if (value == null) return Continue;
         // Gamepad turning and the character-edit camera keep native smoothing.
         var mouseCamera = false;
@@ -238,11 +239,10 @@ class MoreSettingsMod {
         }
     }
 
+    // A failed lookup (e.g. gamepad.Pad renamed by a game update) hands the camera back to the game for the session.
     static function cameraSmoothingError(error:Dynamic):Void {
-        if (!reportedCameraSmoothingError) {
-            reportedCameraSmoothingError = true;
-            trace("[More Settings] Camera smoothing: " + Std.string(error));
-        }
+        cameraSmoothingFailed = true;
+        trace("[More Settings] Camera smoothing disabled: " + Std.string(error));
     }
 
     @:hlx.postfix(lib.Input.getBindings)
